@@ -482,6 +482,10 @@ int main(void)
     gCurrentMove = MOVE_BITE;
     gMoveResultFlags = 0;
     gBattleMons[1].hp = 0;
+    lastMessage[0] = 0;
+    gBattleControllerExecFlags = 1;
+    assert(!ReedwakeBeforeFaint() && !lastMessage[0]);
+    gBattleControllerExecFlags = 0;
     assert(!ReedwakeBeforeFaint());
     assert(strstr((const char *)lastMessage, "struck from behind"));
     assert(gPlttBufferUnfaded[15] == sReedwakeGrey);
