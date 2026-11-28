@@ -3,11 +3,13 @@ static EWRAM_DATA u8 sReedwakePositions[9] = {0};
 static EWRAM_DATA u8 sReedwakeCount = 0;
 static EWRAM_DATA u8 sReedwakeAim = 0;
 static const u8 sReedwakeQueueText[] = _("Q:");
+static const u8 sReedwakeKeep[] = _(" HOLD");
 static const u8 sReedwakeFront[] = _(" FRONT");
+static const u8 sReedwakeUnder[] = _(" UNDER");
 static const u8 sReedwakeAir[] = _(" AIR");
 static const u8 sReedwakeBehind[] = _(" BEHIND");
-static const u8 *const sReedwakeAimText[] = {sReedwakeFront, sReedwakeBehind, sReedwakeAir};
-static const u8 sReedwakeAimValue[] = {0, 3, 2};
+static const u8 *const sReedwakeAimText[] = {sReedwakeKeep, sReedwakeFront, sReedwakeBehind, sReedwakeAir, sReedwakeUnder};
+static const u8 sReedwakeAimValue[] = {4, 0, 3, 2, 1};
 
 static void ReedwakeShowQueue(void)
 {

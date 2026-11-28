@@ -219,7 +219,8 @@ jobs:
           In single battles, open FIGHT and press L to add a move. Press R
           to cycle its intended position, B to undo, and START to commit.
           You start with one queue slot. Each badge adds one, up to nine.
-          Press A for a normal move.
+          Press A for a normal move. HOLD keeps your position between queues.
+          Wild opponents return to FRONT after a queue. Trainers can reposition during it.
           The opponent plans the same number of slots. On a reaction prompt,
           Use the D-pad and A on the reaction panel. B is a Guard shortcut,
           and R dodges to the front. Only Clash spends a queued move.

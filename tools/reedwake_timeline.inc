@@ -1,11 +1,11 @@
 /* Optional single-battle timeline. Normal turns never call the scheduler. */
-enum { RW_FRONT, RW_UNDER, RW_AIR, RW_BEHIND };
+enum { RW_FRONT, RW_UNDER, RW_AIR, RW_BEHIND, RW_KEEP };
 enum { RW_ATTACK, RW_DEFEND, RW_DODGE, RW_TAKE_HIT };
 enum { RW_FAST_LIMIT = 25, RW_SPEED_UNAVAILABLE = 0xFF };
 
 struct ReedwakeTimeline
 {
-    u8 queue[2][9], aim[9], count[2], next[2], position[2], boost[2], party[2];
+    u8 queue[2][9], aim[9], count[2], next[2], boost[2], party[2];
     u16 clock[2], now;
     s16 reactionX, reactionY;
     u8 animationFrame, animationSprite, animationKind, animationBattler, animationPosition;
@@ -14,12 +14,16 @@ struct ReedwakeTimeline
     bool8 menuVisible;
     u8 positionBonus;
     bool8 positionDamage, positionMessage;
-    u8 shownPosition[2], rearMask, positionAnimBattler;
-    bool8 positionAnimRunning, changedPose[2];
-    s16 poseY[2];
     u8 requested, active, started, prompt, incoming, percent, guardRecoil, dug[2], fly[2];
 };
 static EWRAM_DATA struct ReedwakeTimeline sTimeline = {0};
+struct ReedwakePositions
+{
+    u8 position[2], party[2], shownPosition[2], rearMask, positionAnimBattler;
+    bool8 tracked, positionAnimRunning, changedPose[2];
+    s16 poseY[2];
+};
+static EWRAM_DATA struct ReedwakePositions sPositions = {0};
 static EWRAM_DATA u8 sReedwakeMessage[128] = {0};
 static EWRAM_DATA bool8 sReedwakeTinted = FALSE;
 static EWRAM_DATA u16 sReedwakeSavedBackground = 0;
@@ -104,7 +108,7 @@ static void ReedwakeStartReactionAnimation(u8 battler, u8 kind)
     sTimeline.animationSprite = spriteId;
     sTimeline.animationKind = kind;
     sTimeline.animationBattler = battler;
-    sTimeline.animationPosition = sTimeline.position[battler];
+    sTimeline.animationPosition = sPositions.position[battler];
     sTimeline.reactionX = gSprites[spriteId].x2;
     sTimeline.reactionY = gSprites[spriteId].y2;
     sTimeline.animationFrame = 1;
@@ -176,7 +180,7 @@ static struct Sprite *ReedwakePositionSprite(u8 battler)
 {
     u8 sprite = gBattlerSpriteIds[battler];
     if (sprite >= MAX_SPRITES || !gSprites[sprite].inUse
-        || gBattlerPartyIndexes[battler] != sTimeline.party[battler] || !gBattleMons[battler].hp)
+        || gBattlerPartyIndexes[battler] != sPositions.party[battler] || !gBattleMons[battler].hp)
         return NULL;
     return &gSprites[sprite];
 }
@@ -184,22 +188,40 @@ static struct Sprite *ReedwakePositionSprite(u8 battler)
 static void ReedwakeRestorePose(u8 battler)
 {
     struct Sprite *sprite = ReedwakePositionSprite(battler);
-    if (sprite != NULL && sTimeline.changedPose[battler])
-        sprite->y2 = sTimeline.poseY[battler];
-    sTimeline.changedPose[battler] = FALSE;
+    if (sprite != NULL && sPositions.changedPose[battler])
+        sprite->y2 = sPositions.poseY[battler];
+    sPositions.changedPose[battler] = FALSE;
 }
 
 static void ReedwakeRestorePositions(void)
 {
     u8 battler;
-    if (!sTimeline.active)
+    if (!sPositions.tracked)
         return;
     for (battler = 0; battler < 2; battler++)
     {
         ReedwakeRestorePose(battler);
-        if ((sTimeline.rearMask & (1 << battler)) && ReedwakePositionSprite(battler) != NULL)
+        if ((sPositions.rearMask & (1 << battler)) && ReedwakePositionSprite(battler) != NULL)
             ReedwakeSetFacing(battler, FALSE);
     }
+}
+
+/* A replacement enters at Front. Its partner keeps its own position. */
+static void ReedwakeSyncPositionOwners(void)
+{
+    u8 battler;
+    for (battler = 0; battler < 2; battler++)
+    {
+        if (!sPositions.tracked || sPositions.party[battler] != gBattlerPartyIndexes[battler])
+        {
+            sPositions.party[battler] = gBattlerPartyIndexes[battler];
+            sPositions.position[battler] = RW_FRONT;
+            sPositions.shownPosition[battler] = RW_FRONT;
+            sPositions.changedPose[battler] = FALSE;
+            sPositions.rearMask &= ~(1 << battler);
+        }
+    }
+    sPositions.tracked = TRUE;
 }
 
 /* Let the regular battle controllers run the original takeoff/burrow setup. */
@@ -210,51 +232,53 @@ static bool8 ReedwakeUpdatePositions(void)
     bool8 reverse;
     u16 move;
 
-    if (!sTimeline.active || (sTimeline.started && gCurrentActionFuncId != B_ACTION_USE_MOVE))
+    if (!sPositions.tracked || (sTimeline.started && gCurrentActionFuncId != B_ACTION_USE_MOVE))
         return FALSE;
     if (gBattleControllerExecFlags)
-        return sTimeline.positionAnimRunning;
-    if (sTimeline.positionAnimRunning)
+        return sPositions.positionAnimRunning;
+    if (sPositions.positionAnimRunning)
     {
-        battler = sTimeline.positionAnimBattler;
+        battler = sPositions.positionAnimBattler;
         sprite = ReedwakePositionSprite(battler);
         if (sprite != NULL)
         {
             sprite->invisible = FALSE;
             sprite->x2 = 0;
-            sprite->y2 = sTimeline.poseY[battler]
-                + (sTimeline.shownPosition[battler] == RW_AIR ? -22 : 18);
+            sprite->y2 = sPositions.poseY[battler]
+                + (sPositions.shownPosition[battler] == RW_AIR ? -22 : 18);
             CopyAllBattleSpritesInvisibilities();
         }
-        sTimeline.positionAnimRunning = FALSE;
+        sPositions.positionAnimRunning = FALSE;
     }
+    if (!sTimeline.active)
+        ReedwakeSyncPositionOwners();
     for (battler = 0; battler < 2; battler++)
     {
         sprite = ReedwakePositionSprite(battler);
         if (sprite == NULL)
             continue;
-        reverse = sTimeline.position[battler ^ 1] == RW_BEHIND;
-        if (reverse != !!(sTimeline.rearMask & (1 << battler)))
+        reverse = sPositions.position[battler ^ 1] == RW_BEHIND;
+        if (reverse != !!(sPositions.rearMask & (1 << battler)))
         {
             ReedwakeSetFacing(battler, reverse);
-            sTimeline.rearMask ^= 1 << battler;
+            sPositions.rearMask ^= 1 << battler;
         }
-        position = sTimeline.position[battler];
-        if (position == sTimeline.shownPosition[battler])
+        position = sPositions.position[battler];
+        if (position == sPositions.shownPosition[battler])
         {
-            if (sTimeline.changedPose[battler])
-                sprite->y2 = sTimeline.poseY[battler] + (position == RW_AIR ? -22 : 18);
+            if (sPositions.changedPose[battler])
+                sprite->y2 = sPositions.poseY[battler] + (position == RW_AIR ? -22 : 18);
             continue;
         }
         ReedwakeRestorePose(battler);
-        sTimeline.shownPosition[battler] = position;
+        sPositions.shownPosition[battler] = position;
         if (position != RW_AIR && position != RW_UNDER)
             continue;
-        sTimeline.poseY[battler] = sprite->y2;
-        sTimeline.changedPose[battler] = TRUE;
+        sPositions.poseY[battler] = sprite->y2;
+        sPositions.changedPose[battler] = TRUE;
         move = position == RW_UNDER ? MOVE_DIG : MOVE_FLY;
-        sTimeline.positionAnimBattler = battler;
-        sTimeline.positionAnimRunning = TRUE;
+        sPositions.positionAnimBattler = battler;
+        sPositions.positionAnimRunning = TRUE;
         gActiveBattler = gBattlerAttacker = battler;
         gBattlerTarget = battler ^ 1;
         BtlController_EmitMoveAnimation(B_COMM_TO_CONTROLLER, move, 0, 0, 0,
@@ -265,12 +289,26 @@ static bool8 ReedwakeUpdatePositions(void)
     return FALSE;
 }
 
-static void ReedwakeReset(void)
+static void ReedwakeClearRound(void)
 {
     ReedwakeCloseReactionMenu();
-    ReedwakeRestorePositions();
     ReedwakeSetTextboxTint(FALSE);
     memset(&sTimeline, 0, sizeof(sTimeline));
+}
+
+static void ReedwakeReset(void)
+{
+    ReedwakeRestorePositions();
+    memset(&sPositions, 0, sizeof(sPositions));
+    ReedwakeClearRound();
+}
+
+static void ReedwakeEndRound(void)
+{
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER))
+        sPositions.position[1] = RW_FRONT;
+    ReedwakeClearRound();
+    ReedwakeUpdatePositions();
 }
 
 u8 ReedwakeQueueLimit(void)
@@ -386,9 +424,9 @@ static u32 ReedwakeSpeed(u8 battler)
     speed = speed * gStatStageRatios[stage][0] / gStatStageRatios[stage][1];
     if (gBattleMons[battler].status1 & STATUS1_PARALYSIS)
         speed /= 4;
-    if ((sTimeline.position[battler] == RW_AIR && ReedwakeHasType(battler, TYPE_FLYING))
-     || (sTimeline.position[battler] == RW_UNDER && ReedwakeHasType(battler, TYPE_GROUND))
-     || (sTimeline.position[battler] == RW_BEHIND && ReedwakeHasType(battler, TYPE_DARK)))
+    if ((sPositions.position[battler] == RW_AIR && ReedwakeHasType(battler, TYPE_FLYING))
+     || (sPositions.position[battler] == RW_UNDER && ReedwakeHasType(battler, TYPE_GROUND))
+     || (sPositions.position[battler] == RW_BEHIND && (ReedwakeHasType(battler, TYPE_DARK) || ReedwakeHasType(battler, TYPE_GHOST))))
         speed = speed * 5 / 4;
     return max(speed, 1);
 }
@@ -442,7 +480,7 @@ static void ReedwakeStart(void)
     if (!count || gChosenActionByBattler[0] != B_ACTION_USE_MOVE
         || gChosenActionByBattler[1] != B_ACTION_USE_MOVE)
     {
-        ReedwakeReset();
+        ReedwakeClearRound();
         return;
     }
     for (i = 0; i < 2; i++)
@@ -450,11 +488,12 @@ static void ReedwakeStart(void)
         if (ReedwakeNeedsStockTurn(i)
          || gDisableStructs[i].encoredMove || gProtectStructs[i].noValidMoves)
         {
-            ReedwakeReset();
+            ReedwakeClearRound();
             return;
         }
         sTimeline.party[i] = gBattlerPartyIndexes[i];
     }
+    ReedwakeSyncPositionOwners();
     sTimeline.active = TRUE;
     ReedwakeSetTextboxTint(TRUE);
     gBattle_BG0_X = 0;
@@ -492,18 +531,80 @@ static u16 ReedwakeDue(u8 battler)
     return max(sTimeline.now, sTimeline.clock[battler] + ReedwakeDelay(ReedwakeMove(battler)));
 }
 
+static u8 ReedwakeTrainerPositionSkill(void)
+{
+    u32 flags;
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER) || gTrainerBattleOpponent_A >= TRAINERS_COUNT)
+        return 0;
+    flags = gTrainers[gTrainerBattleOpponent_A].aiFlags;
+    if (flags & AI_SCRIPT_CHECK_VIABILITY)
+        return 3;
+    return flags ? 2 : 1;
+}
+
+static u8 ReedwakeTypePosition(u8 type)
+{
+    switch (type)
+    {
+    case TYPE_DARK:
+    case TYPE_GHOST:
+        return RW_BEHIND;
+    case TYPE_FLYING:
+        return RW_AIR;
+    case TYPE_GROUND:
+        return RW_UNDER;
+    default:
+        return RW_FRONT;
+    }
+}
+
+static u8 ReedwakeOpponentPreference(void)
+{
+    u8 type = gBattleMons[1].types[0];
+    u8 position = ReedwakeTypePosition(type);
+    if (position == RW_FRONT && type != TYPE_NORMAL && type != TYPE_FIGHTING)
+        position = ReedwakeTypePosition(gBattleMons[1].types[1]);
+    return position;
+}
+
+static void ReedwakeReposition(u8 battler, u8 position)
+{
+    if (position == RW_KEEP)
+        return;
+    sPositions.position[battler] = position;
+    /* Turning to face the enemy breaks the enemy's flank. */
+    if (position == RW_FRONT && sPositions.position[battler ^ 1] == RW_BEHIND)
+        sPositions.position[battler ^ 1] = RW_FRONT;
+}
+
+static u8 ReedwakeOpponentAim(u16 move)
+{
+    u8 skill = ReedwakeTrainerPositionSkill();
+    u8 preferred;
+    if (!skill || Random() % 100 >= skill * 25)
+        return RW_KEEP;
+    if (sPositions.position[0] == RW_BEHIND)
+        return RW_FRONT;
+    preferred = ReedwakeOpponentPreference();
+    if (preferred == RW_AIR && gBattleMoves[move].type != TYPE_FLYING)
+        return RW_KEEP;
+    if (preferred == RW_UNDER && gBattleMoves[move].type != TYPE_GROUND)
+        return RW_KEEP;
+    return preferred;
+}
+
 static void ReedwakeApplyPosition(u8 battler, u16 move, u8 aim)
 {
-    if (aim == RW_FRONT || aim == RW_BEHIND)
-        sTimeline.position[battler] = aim;
-    if (aim == RW_AIR && (move == MOVE_WING_ATTACK || move == MOVE_AERIAL_ACE))
-        sTimeline.position[battler] = RW_AIR;
+    if (aim == RW_FRONT || aim == RW_BEHIND
+     || (aim == RW_AIR && gBattleMoves[move].type == TYPE_FLYING)
+     || (aim == RW_UNDER && gBattleMoves[move].type == TYPE_GROUND))
+        ReedwakeReposition(battler, aim);
 }
 
 static u8 ReedwakePositionBonus(u8 position, u16 move)
 {
     u8 type = gBattleMoves[move].type;
-    if (position == RW_BEHIND && (type == TYPE_DARK || ReedwakeDelay(move) <= RW_FAST_LIMIT))
+    if (position == RW_BEHIND && (type == TYPE_DARK || type == TYPE_GHOST || ReedwakeDelay(move) <= RW_FAST_LIMIT))
         return RW_BEHIND;
     if (position == RW_UNDER && type == TYPE_GROUND)
         return RW_UNDER;
@@ -527,16 +628,16 @@ static void ReedwakeAction(u8 battler, u8 multiplier)
     sTimeline.clock[battler] = sTimeline.now;
     if (ReedwakeCharge(move) && !sTimeline.dug[battler] && !sTimeline.fly[battler])
     {
-        sTimeline.position[battler] = move == MOVE_DIG ? RW_UNDER : RW_AIR;
+        sPositions.position[battler] = move == MOVE_DIG ? RW_UNDER : RW_AIR;
         sTimeline.dug[battler] = move == MOVE_DIG;
         sTimeline.fly[battler] = move == MOVE_FLY;
         BattlePutTextOnWindow(move == MOVE_DIG ? sTimelineDig : sTimelineFly, B_WIN_MSG);
         return;
     }
-    if (battler == 0 && !sTimeline.dug[battler] && !sTimeline.fly[battler])
-        ReedwakeApplyPosition(battler, move, sTimeline.aim[index]);
+    if (!sTimeline.dug[battler] && !sTimeline.fly[battler])
+        ReedwakeApplyPosition(battler, move, battler == 0 ? sTimeline.aim[index] : ReedwakeOpponentAim(move));
     sTimeline.positionDamage = FALSE;
-    sTimeline.positionBonus = attacks ? ReedwakePositionBonus(sTimeline.position[battler], move) : RW_FRONT;
+    sTimeline.positionBonus = attacks ? ReedwakePositionBonus(sPositions.position[battler], move) : RW_FRONT;
     if (sTimeline.positionBonus != RW_FRONT)
         multiplier = multiplier * 5 / 4;
     if (attacks && sTimeline.boost[battler])
@@ -598,9 +699,7 @@ void ReedwakePositionHit(void)
     }
     if (sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
-        sTimeline.position[gBattlerTarget] = RW_AIR;
-    if (sTimeline.dug[gBattlerAttacker] || sTimeline.fly[gBattlerAttacker])
-        sTimeline.position[gBattlerAttacker] = RW_FRONT;
+        sPositions.position[gBattlerTarget] = RW_AIR;
     sTimeline.dug[gBattlerAttacker] = sTimeline.fly[gBattlerAttacker] = FALSE;
 }
 
@@ -624,11 +723,11 @@ static void ReedwakeReact(u8 incoming, u8 reaction, u8 position)
     {
         if (position == RW_FRONT || position == RW_BEHIND
          || (position == RW_AIR && (ReedwakeHasType(defender, TYPE_FLYING) || sTimeline.fly[defender]))
-         || (position == RW_UNDER && sTimeline.dug[defender]))
-            sTimeline.position[defender] = position;
+         || (position == RW_UNDER && (ReedwakeHasType(defender, TYPE_GROUND) || sTimeline.dug[defender])))
+            ReedwakeReposition(defender, position);
         strength = ReedwakeSpeed(defender) * 100;
         pressure = ReedwakeSpeed(incoming) * (gBattleMoves[move].accuracy ? gBattleMoves[move].accuracy : 100);
-        if ((move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE) && sTimeline.position[defender] == RW_AIR)
+        if ((move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE) && sPositions.position[defender] == RW_AIR)
             strength = pressure * 2;
     }
     else
@@ -690,7 +789,7 @@ static void ReedwakeReact(u8 incoming, u8 reaction, u8 position)
 static bool8 ReedwakeAdvance(void)
 {
     bool8 ready0, ready1;
-    u8 actor, reaction, position = RW_FRONT;
+    u8 actor, reaction, position = RW_FRONT, skill;
     u16 move;
     if (!sTimeline.active)
         return FALSE;
@@ -777,28 +876,33 @@ static bool8 ReedwakeAdvance(void)
     }
     sTimeline.now = ReedwakeDue(actor);
     move = ReedwakeMove(actor);
-    if ((move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE) && sTimeline.position[actor ^ 1] == RW_AIR)
+    if ((move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE) && sPositions.position[actor ^ 1] == RW_AIR)
     {
         ReedwakeDrop(actor);
         BattlePutTextOnWindow(sTimelineBlock, B_WIN_MSG);
         return TRUE;
     }
-    if (sTimeline.position[actor ^ 1] == RW_UNDER && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
+    if (sPositions.position[actor ^ 1] == RW_UNDER && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
         && move != MOVE_EARTHQUAKE && move != MOVE_MAGNITUDE)
     {
         ReedwakeDrop(actor);
         BattlePutTextOnWindow(sTimelineBlock, B_WIN_MSG);
         return TRUE;
     }
+    skill = ReedwakeTrainerPositionSkill();
     if (actor == 0 && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
-        && ReedwakeCanReact(1, 0) && Random() % 5 == 0)
+        && ReedwakeCanReact(1, 0) && Random() % (5 - skill) == 0)
     {
-        if (ReedwakeHasType(1, TYPE_FLYING) && (move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE))
+        if (skill && ReedwakeHasType(1, TYPE_FLYING) && (move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE))
             ReedwakeReact(actor, RW_DODGE, RW_AIR);
+        else if (skill && (sPositions.position[0] == RW_BEHIND
+                         || sPositions.position[1] != ReedwakeOpponentPreference()))
+            ReedwakeReact(actor, RW_DODGE,
+                          sPositions.position[0] == RW_BEHIND ? RW_FRONT : ReedwakeOpponentPreference());
         else if (ReedwakeReady(1) && gBattleMons[1].attack > gBattleMons[1].defense)
             ReedwakeReact(actor, RW_ATTACK, RW_FRONT);
         else if (gBattleMons[1].speed > gBattleMons[1].defense)
-            ReedwakeReact(actor, RW_DODGE, RW_BEHIND);
+            ReedwakeReact(actor, RW_DODGE, RW_KEEP);
         else
             ReedwakeReact(actor, RW_DEFEND, RW_FRONT);
         return TRUE;

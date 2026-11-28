@@ -29,7 +29,7 @@ enum { DPAD_UP = 1, DPAD_DOWN = 2, DPAD_RIGHT = 4, DPAD_ANY = 7,
 #include "constants/battle_move_effects.h"
 enum { MOVE_TARGET_USER = 16, MOVE_TARGET_USER_OR_SELECTED = 2 };
 enum { FLAG_BADGE01_GET = 0, FLAG_BADGE08_GET = 7, STAT_SPEED = 0, STATUS1_PARALYSIS = 1,
-       TYPE_GROUND = 1, TYPE_DARK, TYPE_FLYING, TYPE_GHOST, STATUS2_MULTIPLETURNS = 2, STATUS2_RECHARGE = 4,
+       TYPE_GROUND = 1, TYPE_DARK, TYPE_FLYING, TYPE_GHOST, TYPE_NORMAL, TYPE_FIGHTING, STATUS2_MULTIPLETURNS = 2, STATUS2_RECHARGE = 4,
        B_ACTION_USE_MOVE = 0, B_ACTION_FINISHED = 1, B_WIN_MSG = 0, B_WIN_MOVE_NAME_1 = 2, B_WIN_SWITCH_PROMPT = 6, HITMARKER_UNABLE_TO_USE_MOVE = 1, MOVE_RESULT_NO_EFFECT = 1,
        BATTLE_TYPE_DOUBLE = 1, BATTLE_TYPE_LINK = 2, BATTLE_TYPE_RECORDED = 4, BATTLE_TYPE_FRONTIER = 8,
        BATTLE_TYPE_SAFARI = 16, BATTLE_TYPE_WALLY_TUTORIAL = 32, BATTLE_TYPE_TRAINER = 64 };
@@ -76,6 +76,10 @@ static void BtlController_EmitMoveAnimation(u8 buffer, u16 move, u8 turn, u16 po
 static void MarkBattlerForControllerExec(u8 battler) { gBattleControllerExecFlags = 1; }
 static void CopyAllBattleSpritesInvisibilities(void) {}
 static void ReedwakeSetFacing(u8 battler, bool8 reverse) { facing[battler] = reverse; }
+#define TRAINERS_COUNT 2
+#define AI_SCRIPT_CHECK_VIABILITY 4
+static u16 gTrainerBattleOpponent_A;
+static struct { u32 aiFlags; } gTrainers[TRAINERS_COUNT];
 static u16 roll = 1;
 static u16 Random(void) { return roll; }
 static bool8 FlagGet(u16 flag) { return flag < badges; }
@@ -202,20 +206,20 @@ int main(void)
     ReedwakeStart();
     gBattleMons[0].types[0] = TYPE_FLYING;
     ReedwakeReact(1, RW_DODGE, RW_AIR);
-    assert(sTimeline.position[0] == RW_AIR && sTimeline.boost[0]);
+    assert(sPositions.position[0] == RW_AIR && sTimeline.boost[0]);
 
     Setup(MOVE_DIG, MOVE_POUND);
     assert(ReedwakeSetQueue(0, followUp, aim, 2));
     ReedwakeStart();
     assert(sTimeline.count[0] == 2);
     ReedwakeAction(0, 100);
-    assert(sTimeline.position[0] == RW_UNDER);
+    assert(sPositions.position[0] == RW_UNDER);
     ReedwakeAction(0, 100);
     gBattlerAttacker = 0;
     gBattlerTarget = 1;
     gCurrentMove = MOVE_TACKLE;
     ReedwakePositionHit();
-    assert(sTimeline.position[0] == RW_FRONT && sTimeline.position[1] == RW_AIR);
+    assert(sPositions.position[0] == RW_UNDER && sPositions.position[1] == RW_AIR);
 
     Setup(MOVE_DIG, MOVE_POUND);
     assert(ReedwakeSetQueue(0, slots, aim, 1));
@@ -388,14 +392,14 @@ int main(void)
     ReedwakeStart();
     gSprites[0].inUse = gSprites[1].inUse = TRUE;
     gSprites[0].y2 = gSprites[1].y2 = 0;
-    sTimeline.position[0] = RW_BEHIND;
+    sPositions.position[0] = RW_BEHIND;
     assert(!ReedwakeUpdatePositions() && facing[1] && !facing[0]);
-    sTimeline.position[0] = RW_AIR;
-    sTimeline.position[1] = RW_BEHIND;
+    sPositions.position[0] = RW_AIR;
+    sPositions.position[1] = RW_BEHIND;
     assert(ReedwakeUpdatePositions() && facing[0] && emittedMove == MOVE_FLY && emittedTurn == 0);
     gBattleControllerExecFlags = 0;
     assert(!ReedwakeUpdatePositions() && !facing[1] && gSprites[0].y2 == -22);
-    sTimeline.position[0] = RW_UNDER;
+    sPositions.position[0] = RW_UNDER;
     assert(ReedwakeUpdatePositions() && emittedMove == MOVE_DIG && emittedTurn == 0);
     gBattleControllerExecFlags = 0;
     assert(!ReedwakeUpdatePositions() && gSprites[0].y2 == 18);
@@ -421,6 +425,40 @@ int main(void)
     gMoveResultFlags = 0;
     ReedwakePositionHit();
     assert(strstr((const char *)lastMessage, "struck from behind"));
+    {
+        const u8 hold[] = {RW_KEEP};
+        Setup(MOVE_TACKLE, MOVE_POUND);
+        badges = 0;
+        assert(ReedwakeSetQueue(0, slots, aim, 1));
+        ReedwakeStart();
+        sPositions.position[0] = RW_BEHIND;
+        sPositions.position[1] = RW_AIR;
+        ReedwakeEndRound();
+        assert(sPositions.position[0] == RW_BEHIND);
+        assert(sPositions.position[1] == RW_FRONT);
+        assert(ReedwakeSetQueue(0, slots, hold, 1));
+        ReedwakeStart();
+        ReedwakeAction(0, 100);
+        assert(sPositions.position[0] == RW_BEHIND);
+        assert(ReedwakeTimelineDamage(100) == 125);
+
+        gBattleTypeFlags = BATTLE_TYPE_TRAINER;
+        gTrainers[0].aiFlags = AI_SCRIPT_CHECK_VIABILITY;
+        gBattleMons[1].types[0] = TYPE_GHOST;
+        assert(ReedwakeTrainerPositionSkill() == 3);
+        assert(ReedwakeOpponentPreference() == RW_BEHIND);
+        assert(ReedwakeOpponentAim(MOVE_POUND) == RW_FRONT);
+        ReedwakeApplyPosition(1, MOVE_POUND, RW_FRONT);
+        assert(sPositions.position[0] == RW_FRONT);
+        assert(ReedwakeOpponentAim(MOVE_POUND) == RW_BEHIND);
+        ReedwakeApplyPosition(1, MOVE_POUND, RW_BEHIND);
+        ReedwakeEndRound();
+        assert(sPositions.position[1] == RW_BEHIND);
+        gBattlerPartyIndexes[1]++;
+        ReedwakeSyncPositionOwners();
+        assert(sPositions.position[1] == RW_FRONT);
+        gBattleTypeFlags = 0;
+    }
     puts("Reedwake timeline checks passed.");
     return 0;
 }

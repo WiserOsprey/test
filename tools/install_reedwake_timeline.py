@@ -46,7 +46,7 @@ focus = "static void CheckFocusPunch_ClearVarsBeforeTurnStarts(void)\n{"
 run = "static void RunTurnActionsFunctions(void)\n{\n"
 timeline = (TOOLS / "reedwake_timeline.inc").read_text(encoding="utf-8")
 edit("src/battle_main.c", [
-    (header, with_header + '#include "battle_gfx_sfx_util.h"\n'),
+    (header, with_header + '#include "battle_gfx_sfx_util.h"\n#include "constants/battle_ai.h"\n#include "constants/opponents.h"\n'),
     ("static void CB2_InitBattleInternal(void);", "static void ReedwakeReset(void);\nstatic void CB2_InitBattleInternal(void);"),
     (start, start + "\n    ReedwakeReset();\n"),
     (focus, timeline + "\n" + focus),
@@ -61,7 +61,7 @@ edit("src/battle_main.c", [
     {
         if (ReedwakeAdvance())
             return;
-        ReedwakeReset();
+        ReedwakeEndRound();
         gCurrentTurnActionNumber = gBattlersCount;
         gHitMarker &= ~HITMARKER_PASSIVE_HP_UPDATE;
         gBattleMainFunc = sEndTurnFuncsTable[gBattleOutcome & 0x7F];
