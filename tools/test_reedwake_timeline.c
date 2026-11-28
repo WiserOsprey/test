@@ -130,9 +130,31 @@ int main(void)
     const u8 slots[] = {0, 0, 0, 0};
     const u8 followUp[] = {0, 1};
     const u8 aim[] = {RW_FRONT, RW_FRONT, RW_FRONT, RW_FRONT};
+    const u8 fullQueue[9] = {0};
+    const u8 fullAim[9] = {RW_FRONT};
     u8 i;
 
     Setup(MOVE_TACKLE, MOVE_POUND);
+    for (i = 0; i <= 8; i++)
+    {
+        badges = i;
+        assert(ReedwakeQueueLimit() == i + 1);
+    }
+    assert(ReedwakeSetQueue(0, fullQueue, fullAim, 9));
+    ReedwakeStart();
+    assert(sTimeline.count[0] == 9 && sTimeline.count[1] == 9);
+    assert(sTimeline.queue[0][8] == 0 && sTimeline.queue[1][8] == 0);
+
+    Setup(MOVE_TACKLE, MOVE_POUND);
+    badges = 0;
+    assert(!ReedwakeSetQueue(0, slots, aim, 2));
+    assert(ReedwakeSetQueue(0, slots, aim, 1));
+    ReedwakeStart();
+    assert(sTimeline.count[0] == 1 && sTimeline.count[1] == 1);
+    assert(ReedwakeAdvance() && gBattlerByTurnOrder[0] == 0);
+
+    Setup(MOVE_TACKLE, MOVE_POUND);
+    badges = 2;
     assert(ReedwakeQueueLimit() == 3);
     assert(!ReedwakeSetQueue(0, slots, aim, 4));
     ReedwakeStart();

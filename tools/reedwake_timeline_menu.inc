@@ -1,5 +1,5 @@
-static EWRAM_DATA u8 sReedwakeSlots[8] = {0};
-static EWRAM_DATA u8 sReedwakePositions[8] = {0};
+static EWRAM_DATA u8 sReedwakeSlots[9] = {0};
+static EWRAM_DATA u8 sReedwakePositions[9] = {0};
 static EWRAM_DATA u8 sReedwakeCount = 0;
 static EWRAM_DATA u8 sReedwakeAim = 0;
 static const u8 sReedwakeQueueText[] = _("Q:");

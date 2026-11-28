@@ -218,7 +218,8 @@ jobs:
           route power to the tram to reach Brin for the fourth badge.
           In single battles, open FIGHT and press L to add a move. Press R
           to cycle its intended position, B to undo, and START to commit.
-          Your badges determine the queue limit. Press A for a normal move.
+          You start with one queue slot. Each badge adds one, up to nine.
+          Press A for a normal move.
           The opponent plans the same number of slots. On a reaction prompt,
           Use the D-pad and A on the reaction panel. B is a Guard shortcut,
           and R dodges to the front. Only Clash spends a queued move.

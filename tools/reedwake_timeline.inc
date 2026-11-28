@@ -5,7 +5,7 @@ enum { RW_FAST_LIMIT = 25, RW_SPEED_UNAVAILABLE = 0xFF };
 
 struct ReedwakeTimeline
 {
-    u8 queue[2][8], aim[8], count[2], next[2], position[2], boost[2], party[2];
+    u8 queue[2][9], aim[9], count[2], next[2], position[2], boost[2], party[2];
     u16 clock[2], now;
     s16 reactionX, reactionY;
     u8 animationFrame, animationSprite, animationKind, animationBattler, animationPosition;
@@ -276,7 +276,7 @@ static void ReedwakeReset(void)
 u8 ReedwakeQueueLimit(void)
 {
     u16 flag;
-    u8 count = 0;
+    u8 count = 1;
     if (gBattlersCount != 2
         || gBattleTypeFlags & (BATTLE_TYPE_DOUBLE | BATTLE_TYPE_LINK | BATTLE_TYPE_RECORDED | BATTLE_TYPE_FRONTIER | BATTLE_TYPE_SAFARI | BATTLE_TYPE_WALLY_TUTORIAL))
         return 0;
