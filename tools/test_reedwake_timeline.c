@@ -30,18 +30,18 @@ enum { DPAD_UP = 1, DPAD_DOWN = 2, DPAD_RIGHT = 4, DPAD_ANY = 7,
 enum { MOVE_TARGET_USER = 16, MOVE_TARGET_USER_OR_SELECTED = 2 };
 enum { FLAG_BADGE01_GET = 0, FLAG_BADGE08_GET = 7, STAT_SPEED = 0, STATUS1_PARALYSIS = 1,
        TYPE_GROUND = 1, TYPE_DARK, TYPE_FLYING, TYPE_GHOST, STATUS2_MULTIPLETURNS = 2, STATUS2_RECHARGE = 4,
-       B_ACTION_USE_MOVE = 0, B_ACTION_FINISHED = 1, B_WIN_MSG = 0, MOVE_RESULT_NO_EFFECT = 1,
+       B_ACTION_USE_MOVE = 0, B_ACTION_FINISHED = 1, B_WIN_MSG = 0, B_WIN_MOVE_NAME_1 = 2, B_WIN_SWITCH_PROMPT = 6, HITMARKER_UNABLE_TO_USE_MOVE = 1, MOVE_RESULT_NO_EFFECT = 1,
        BATTLE_TYPE_DOUBLE = 1, BATTLE_TYPE_LINK = 2, BATTLE_TYPE_RECORDED = 4, BATTLE_TYPE_FRONTIER = 8,
        BATTLE_TYPE_SAFARI = 16, BATTLE_TYPE_WALLY_TUTORIAL = 32, BATTLE_TYPE_TRAINER = 64 };
 static u8 keys, badges = 3, gBattlersCount = 2, gChosenActionByBattler[2];
-static u32 gBattleTypeFlags, gBattleControllerExecFlags;
+static u32 gBattleTypeFlags, gBattleControllerExecFlags, gHitMarker;
 static u8 gBattlerPartyIndexes[2], gBattlerByTurnOrder[2], gActionsByTurnOrder[2];
 static u8 gCurrentTurnActionNumber, gCurrentActionFuncId, gBattlerAttacker, gBattlerTarget;
 static u8 gActiveBattler, gBattleOutcome, gMoveResultFlags, lastMessage[128];
 static u16 gBattle_BG0_X, gBattle_BG0_Y, gCurrentMove, gChosenMoveByBattler[2];
 static const u8 gStatStageRatios[][2] = {{1, 1}};
 static const u8 gMoveNames[MOVES_COUNT][16] = {[MOVE_EARTHQUAKE] = "Earthquake", [MOVE_POUND] = "Pound", [MOVE_TACKLE] = "Tackle"};
-static struct { int8_t priority; u8 power, accuracy, target, effect; } gBattleMoves[MOVES_COUNT];
+static struct { int8_t priority; u8 power, accuracy, target, effect, type; } gBattleMoves[MOVES_COUNT];
 static struct { u16 speed, attack, defense, hp, moves[4]; u8 pp[4], statStages[1], types[2], nickname[11], friendship;
                 u32 status1, status2; } gBattleMons[2];
 struct DisableStruct { u16 encoredMove; };
@@ -121,7 +121,7 @@ static void FinishSlide(void)
     assert(sTimeline.menuVisible);
     while (sTimeline.menuFrame < ARRAY_COUNT(sReactionSlide) - 1)
         assert(ReedwakeAdvance() && sTimeline.prompt);
-    assert(gBattle_BG0_Y == 0);
+    assert(gBattle_BG0_Y == 320);
 }
 
 int main(void)
@@ -378,6 +378,26 @@ int main(void)
     assert(!ReedwakeUpdatePositions() && gSprites[0].y2 == 18);
     ReedwakeReset();
     assert(!facing[0] && gSprites[0].y2 == 0);
+    Setup(MOVE_TACKLE, MOVE_POUND);
+    assert(ReedwakeSetQueue(0, slots, aim, 2));
+    ReedwakeStart();
+    gBattleMoves[MOVE_EARTHQUAKE].type = TYPE_GROUND;
+    gBattleMoves[MOVE_WING_ATTACK].type = TYPE_FLYING;
+    gBattleMoves[MOVE_BITE].type = TYPE_DARK;
+    assert(ReedwakePositionBonus(RW_BEHIND, MOVE_TACKLE) == RW_BEHIND);
+    assert(ReedwakePositionBonus(RW_BEHIND, MOVE_BITE) == RW_BEHIND);
+    assert(ReedwakePositionBonus(RW_UNDER, MOVE_EARTHQUAKE) == RW_UNDER);
+    assert(ReedwakePositionBonus(RW_AIR, MOVE_WING_ATTACK) == RW_AIR);
+    assert(ReedwakePositionBonus(RW_AIR, MOVE_EARTHQUAKE) == RW_FRONT);
+    sTimeline.aim[0] = RW_BEHIND;
+    ReedwakeAction(0, 100);
+    assert(ReedwakeTimelineDamage(100) == 125);
+    gBattlerAttacker = 0;
+    gBattlerTarget = 1;
+    gCurrentMove = MOVE_TACKLE;
+    gMoveResultFlags = 0;
+    ReedwakePositionHit();
+    assert(strstr((const char *)lastMessage, "struck from behind"));
     puts("Reedwake timeline checks passed.");
     return 0;
 }

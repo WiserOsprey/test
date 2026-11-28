@@ -12,7 +12,8 @@ struct ReedwakeTimeline
     u8 closingAction, staggered;
     u8 menuFrame, menuCursor, menuPage;
     bool8 menuVisible;
-    u16 menuBorder, menuPaper, menuInk;
+    u8 positionBonus;
+    bool8 positionDamage, positionMessage;
     u8 shownPosition[2], rearMask, positionAnimBattler;
     bool8 positionAnimRunning, changedPose[2];
     s16 poseY[2];
@@ -30,7 +31,7 @@ static const u8 sTimelineClash[] = _(" clashed!");
 static const u8 sTimelineGuard[] = _(" guarded!");
 static const u8 sTimelineDodge[] = _(" dodged!");
 static const u8 *const sTimelineReactionText[] = {sTimelineClash, sTimelineGuard, sTimelineDodge};
-static const u8 sTimelinePrompt[] = _(" incoming!");
+static const u8 sTimelinePrompt[] = _("\nIncoming!");
 static const u8 sTimelineWeak[] = _(" hits harder!");
 static const u8 sTimelineStopped[] = _(" was blocked!");
 static const u8 sTimelineDig[] = _("Burrowed underground!");
@@ -50,11 +51,7 @@ void ReedwakeSetTextboxTint(bool8 tinted)
     sReedwakeTinted = tinted;
 }
 
-static const u16 sReactionBorder = RGB(23, 10, 3);
-static const u16 sReactionInk = RGB(0, 0, 0);
-static const u16 sReactionPaper = RGB(31, 31, 31);
-static const u16 sReactionSelected = RGB(31, 29, 22);
-static const u8 sReactionColors[] = {0, 1, 0};
+static const u8 sReactionCursor[] = _("> ");
 static const u8 sReactionClash[] = _("CLASH");
 static const u8 sReactionGuard[] = _("GUARD");
 static const u8 sReactionDodge[] = _("DODGE");
@@ -74,38 +71,28 @@ static const u8 sReactionSlide[] = {22, 16, 11, 7, 4, 2, 0};
 static void ReedwakeDrawReactionMenu(void)
 {
     u8 i;
-    const u8 *title = sTimeline.menuPage ? sReactionPosition : sReedwakeMessage;
-    LoadPalette(&sReactionSelected, 15, sizeof(u16));
-    LoadPalette(&sReactionPaper, 14, sizeof(u16));
-    FillWindowPixelBuffer(B_WIN_MSG, PIXEL_FILL(13));
-    FillWindowPixelRect(B_WIN_MSG, PIXEL_FILL(14), 2, 2, 204, 28);
-    AddTextPrinterParameterized4(B_WIN_MSG, FONT_SMALL, 5, 0, 0, 0, sReactionColors, 0, title);
+    u8 label[24];
     for (i = 0; i < 4; i++)
     {
-        u8 x = 3 + (i & 1) * 102;
-        u8 y = 11 + (i / 2) * 9;
+        const u8 *option = sReactionOptions[sTimeline.menuPage][i];
         if (i == sTimeline.menuCursor)
-            FillWindowPixelRect(B_WIN_MSG, PIXEL_FILL(15), x, y, 100, 9);
-        AddTextPrinterParameterized4(B_WIN_MSG, FONT_SMALL, x + 5, y - 1,
-                                    0, 0, sReactionColors, 0, sReactionOptions[sTimeline.menuPage][i]);
+        {
+            StringCopy(StringCopy(label, sReactionCursor), option);
+            option = label;
+        }
+        BattlePutTextOnWindow(option, B_WIN_MOVE_NAME_1 + i);
     }
-    PutWindowTilemap(B_WIN_MSG);
-    CopyWindowToVram(B_WIN_MSG, COPYWIN_FULL);
+    BattlePutTextOnWindow(sTimeline.menuPage ? sReactionPosition : sReedwakeMessage, B_WIN_SWITCH_PROMPT);
 }
 
 static void ReedwakeOpenReactionMenu(u16 move)
 {
-    sTimeline.menuInk = gPlttBufferUnfaded[1];
-    sTimeline.menuBorder = gPlttBufferUnfaded[13];
-    sTimeline.menuPaper = gPlttBufferUnfaded[14];
     sTimeline.menuFrame = 0;
     sTimeline.menuCursor = 0;
     sTimeline.menuPage = 0;
     sTimeline.menuVisible = TRUE;
-    LoadPalette(&sReactionInk, 1, sizeof(u16));
-    LoadPalette(&sReactionBorder, 13, sizeof(u16));
-    StringCopy(StringCopy(StringCopy(sReedwakeMessage, sTimelineFoe), gMoveNames[move]), sTimelinePrompt);
-    gBattle_BG0_Y = 0 - sReactionSlide[0];
+    StringCopy(StringCopy(sReedwakeMessage, gMoveNames[move]), sTimelinePrompt);
+    gBattle_BG0_Y = 320 - sReactionSlide[0];
     PlaySE(SE_SELECT);
     ReedwakeDrawReactionMenu();
 }
@@ -114,10 +101,6 @@ static void ReedwakeCloseReactionMenu(void)
 {
     if (!sTimeline.menuVisible)
         return;
-    LoadPalette(&sTimeline.menuInk, 1, sizeof(u16));
-    LoadPalette(&sTimeline.menuBorder, 13, sizeof(u16));
-    LoadPalette(&sTimeline.menuPaper, 14, sizeof(u16));
-    LoadPalette(&sReedwakeGrey, 15, sizeof(u16));
     gBattle_BG0_Y = 0;
     sTimeline.menuVisible = FALSE;
 }
@@ -526,6 +509,23 @@ static void ReedwakeApplyPosition(u8 battler, u16 move, u8 aim)
         sTimeline.position[battler] = RW_AIR;
 }
 
+static u8 ReedwakePositionBonus(u8 position, u16 move)
+{
+    u8 type = gBattleMoves[move].type;
+    if (position == RW_BEHIND && (type == TYPE_DARK || ReedwakeDelay(move) <= RW_FAST_LIMIT))
+        return RW_BEHIND;
+    if (position == RW_UNDER && type == TYPE_GROUND)
+        return RW_UNDER;
+    if (position == RW_AIR && type == TYPE_FLYING)
+        return RW_AIR;
+    return RW_FRONT;
+}
+
+static const u8 sPositionBehind[] = _(" struck from behind!\nPosition boosted the hit!");
+static const u8 sPositionGround[] = _(" struck from underground!\nPosition boosted the hit!");
+static const u8 sPositionAir[] = _(" struck from the air!\nPosition boosted the hit!");
+static const u8 *const sPositionMessages[] = {NULL, sPositionGround, sPositionAir, sPositionBehind};
+
 static void ReedwakeAction(u8 battler, u8 multiplier)
 {
     u8 index = sTimeline.next[battler]++;
@@ -544,7 +544,9 @@ static void ReedwakeAction(u8 battler, u8 multiplier)
     }
     if (battler == 0 && !sTimeline.dug[battler] && !sTimeline.fly[battler])
         ReedwakeApplyPosition(battler, move, sTimeline.aim[index]);
-    if (attacks && sTimeline.position[battler] == RW_BEHIND && ReedwakeDelay(move) <= RW_FAST_LIMIT)
+    sTimeline.positionDamage = FALSE;
+    sTimeline.positionBonus = attacks ? ReedwakePositionBonus(sTimeline.position[battler], move) : RW_FRONT;
+    if (sTimeline.positionBonus != RW_FRONT)
         multiplier = multiplier * 5 / 4;
     if (attacks && sTimeline.boost[battler])
     {
@@ -569,6 +571,8 @@ s32 ReedwakeTimelineDamage(s32 damage)
 {
     if (!sTimeline.active)
         return damage;
+    if (damage > 0 && sTimeline.positionBonus != RW_FRONT)
+        sTimeline.positionDamage = TRUE;
     return max(1, damage * sTimeline.percent / 100);
 }
 
@@ -591,6 +595,16 @@ void ReedwakePositionHit(void)
 {
     if (!sTimeline.active || !sTimeline.started)
         return;
+    if (sTimeline.positionDamage && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+        && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
+    {
+        u8 *text = StringCopy(sReedwakeMessage, ReedwakeSideText(gBattlerAttacker));
+        text = StringCopy_Nickname(text, gBattleMons[gBattlerAttacker].nickname);
+        StringCopy(text, sPositionMessages[sTimeline.positionBonus]);
+        BattlePutTextOnWindow(sReedwakeMessage, B_WIN_MSG);
+        sTimeline.positionMessage = TRUE;
+        sTimeline.positionDamage = FALSE;
+    }
     if (sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
         sTimeline.position[gBattlerTarget] = RW_AIR;
@@ -689,6 +703,9 @@ static bool8 ReedwakeAdvance(void)
     u16 move;
     if (!sTimeline.active)
         return FALSE;
+    if (sTimeline.positionMessage && IsTextPrinterActive(B_WIN_MSG))
+        return TRUE;
+    sTimeline.positionMessage = FALSE;
     if (gBattleOutcome || !gBattleMons[0].hp || !gBattleMons[1].hp
      || sTimeline.party[0] != gBattlerPartyIndexes[0] || sTimeline.party[1] != gBattlerPartyIndexes[1])
         return FALSE;
@@ -701,7 +718,7 @@ static bool8 ReedwakeAdvance(void)
         u8 cursor = sTimeline.menuCursor;
         if (sTimeline.menuFrame < ARRAY_COUNT(sReactionSlide) - 1)
         {
-            gBattle_BG0_Y = 0 - sReactionSlide[++sTimeline.menuFrame];
+            gBattle_BG0_Y = 320 - sReactionSlide[++sTimeline.menuFrame];
             return TRUE;
         }
         if (JOY_NEW(DPAD_LEFT | DPAD_RIGHT))

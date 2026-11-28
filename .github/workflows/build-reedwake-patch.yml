@@ -222,7 +222,7 @@ jobs:
           The opponent plans the same number of slots. On a reaction prompt,
           Use the D-pad and A on the reaction panel. B is a Guard shortcut,
           and R dodges to the front. Only Clash spends a queued move.
-          Grey battle text marks the queue; the reaction panel has copper borders.
+          Grey battle text marks the queue. Reactions use the Fight menu layout.
           All moves have Speed from 0 (fastest) to 100 (slowest).
           Mandatory repeats, charge turns, and recharge follow standard battle rules.
           When a queue finishes, the other side has at most one more action.
