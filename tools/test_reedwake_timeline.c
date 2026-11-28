@@ -418,6 +418,16 @@ int main(void)
     assert(ReedwakePositionBonus(RW_AIR, MOVE_EARTHQUAKE) == RW_FRONT);
     sTimeline.aim[0] = RW_BEHIND;
     ReedwakeAction(0, 100);
+    assert(sPositions.position[0] == RW_FRONT);
+    assert(ReedwakeTimelineDamage(100) == 100);
+    gBattlerAttacker = 0;
+    gBattlerTarget = 1;
+    gCurrentMove = MOVE_TACKLE;
+    gMoveResultFlags = 0;
+    ReedwakePositionHit();
+    assert(sPositions.position[0] == RW_BEHIND);
+    sTimeline.aim[1] = RW_KEEP;
+    ReedwakeAction(0, 100);
     assert(ReedwakeTimelineDamage(100) == 125);
     gBattlerAttacker = 0;
     gBattlerTarget = 1;
@@ -435,7 +445,7 @@ int main(void)
         sPositions.position[1] = RW_AIR;
         ReedwakeEndRound();
         assert(sPositions.position[0] == RW_BEHIND);
-        assert(sPositions.position[1] == RW_FRONT);
+        assert(sPositions.position[1] == RW_AIR);
         assert(ReedwakeSetQueue(0, slots, hold, 1));
         ReedwakeStart();
         ReedwakeAction(0, 100);
@@ -454,9 +464,10 @@ int main(void)
         ReedwakeApplyPosition(1, MOVE_POUND, RW_BEHIND);
         ReedwakeEndRound();
         assert(sPositions.position[1] == RW_BEHIND);
+        sPositions.position[0] = RW_AIR;
         gBattlerPartyIndexes[1]++;
         ReedwakeSyncPositionOwners();
-        assert(sPositions.position[1] == RW_FRONT);
+        assert(sPositions.position[0] == RW_FRONT && sPositions.position[1] == RW_FRONT);
         gBattleTypeFlags = 0;
     }
     puts("Reedwake timeline checks passed.");

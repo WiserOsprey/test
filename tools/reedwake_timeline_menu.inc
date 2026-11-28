@@ -36,6 +36,7 @@ static bool8 ReedwakeMoveInput(const struct ChooseMoveStruct *moveInfo)
         {
             sReedwakeSlots[sReedwakeCount] = slot;
             sReedwakePositions[sReedwakeCount++] = sReedwakeAimValue[sReedwakeAim];
+            sReedwakeAim = 0;
             PlaySE(SE_SELECT);
         }
         else

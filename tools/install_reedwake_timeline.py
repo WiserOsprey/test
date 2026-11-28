@@ -79,6 +79,14 @@ edit("src/battle_main.c", [
     }
 
     if (gCurrentTurnActionNumber"""),
+    ("    if (gCurrentTurnActionNumber >= gBattlersCount) // everyone did their actions, turn finished\n    {\n",
+     """    if (gCurrentTurnActionNumber >= gBattlersCount) // everyone did their actions, turn finished
+    {
+        if (gBattleOutcome)
+            ReedwakeReset();
+        else if (sPositions.tracked)
+            ReedwakeUpdatePositions();
+"""),
 ])
 choose_def = "static void HandleInputChooseMove(void)\n{"
 menu = (TOOLS / "reedwake_timeline_menu.inc").read_text(encoding="utf-8")

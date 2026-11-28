@@ -12,7 +12,7 @@ struct ReedwakeTimeline
     u8 closingAction, staggered;
     u8 menuFrame, menuCursor, menuPage;
     bool8 menuVisible;
-    u8 positionBonus;
+    u8 positionBonus, moveDestination;
     bool8 positionDamage, positionMessage;
     u8 requested, active, started, prompt, incoming, percent, guardRecoil, dug[2], fly[2];
 };
@@ -206,16 +206,18 @@ static void ReedwakeRestorePositions(void)
     }
 }
 
-/* A replacement enters at Front. Its partner keeps its own position. */
+/* A switch resets both battlers to Front. */
 static void ReedwakeSyncPositionOwners(void)
 {
     u8 battler;
+    if (!sPositions.tracked || sPositions.party[0] != gBattlerPartyIndexes[0]
+                            || sPositions.party[1] != gBattlerPartyIndexes[1])
+        sPositions.position[0] = sPositions.position[1] = RW_FRONT;
     for (battler = 0; battler < 2; battler++)
     {
         if (!sPositions.tracked || sPositions.party[battler] != gBattlerPartyIndexes[battler])
         {
             sPositions.party[battler] = gBattlerPartyIndexes[battler];
-            sPositions.position[battler] = RW_FRONT;
             sPositions.shownPosition[battler] = RW_FRONT;
             sPositions.changedPose[battler] = FALSE;
             sPositions.rearMask &= ~(1 << battler);
@@ -317,8 +319,6 @@ static void ReedwakeEndRound(void)
         ReedwakeReset();
         return;
     }
-    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER))
-        sPositions.position[1] = RW_FRONT;
     ReedwakeClearRound();
     ReedwakeUpdatePositions();
 }
@@ -646,8 +646,9 @@ static void ReedwakeAction(u8 battler, u8 multiplier)
         BattlePutTextOnWindow(move == MOVE_DIG ? sTimelineDig : sTimelineFly, B_WIN_MSG);
         return;
     }
-    if (!sTimeline.dug[battler] && !sTimeline.fly[battler])
-        ReedwakeApplyPosition(battler, move, battler == 0 ? sTimeline.aim[index] : ReedwakeOpponentAim(move));
+    sTimeline.moveDestination = RW_KEEP;
+    if (attacks && !sTimeline.dug[battler] && !sTimeline.fly[battler])
+        sTimeline.moveDestination = battler == 0 ? sTimeline.aim[index] : ReedwakeOpponentAim(move);
     sTimeline.positionDamage = FALSE;
     sTimeline.positionBonus = attacks ? ReedwakePositionBonus(sPositions.position[battler], move) : RW_FRONT;
     if (sTimeline.positionBonus != RW_FRONT)
@@ -712,6 +713,9 @@ void ReedwakePositionHit(void)
     if (sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
         sPositions.position[gBattlerTarget] = RW_AIR;
+    if (ReedwakeIsAttack(gBattlerAttacker, gCurrentMove) && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
+        ReedwakeApplyPosition(gBattlerAttacker, gCurrentMove, sTimeline.moveDestination);
+    sTimeline.moveDestination = RW_KEEP;
     sTimeline.dug[gBattlerAttacker] = sTimeline.fly[gBattlerAttacker] = FALSE;
 }
 
