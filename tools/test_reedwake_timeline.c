@@ -495,6 +495,27 @@ int main(void)
     lastMessage[0] = 0;
     ReedwakePositionHit();
     assert(!lastMessage[0]);
+    Setup(MOVE_TACKLE, MOVE_POUND);
+    assert(ReedwakeSetQueue(0, slots, aim, 1));
+    ReedwakeStart();
+    sPositions.position[0] = RW_BEHIND;
+    sPositions.position[1] = RW_AIR;
+    ReedwakeAction(1, 100);
+    assert(sPositions.position[0] == RW_BEHIND && sPositions.position[1] == RW_AIR);
+    gBattlerAttacker = 1;
+    gBattlerTarget = 0;
+    gCurrentMove = MOVE_POUND;
+    ReedwakePositionHit();
+    assert(sPositions.position[0] == RW_FRONT && sPositions.position[1] == RW_FRONT);
+
+    Setup(MOVE_TACKLE, MOVE_POUND);
+    assert(ReedwakeSetQueue(0, slots, aim, 1));
+    ReedwakeStart();
+    sPositions.position[0] = RW_BEHIND;
+    roll = 2;
+    assert(ReedwakeAdvance());
+    assert(sPositions.position[0] == RW_FRONT && sPositions.position[1] == RW_FRONT);
+    assert(sTimeline.next[1] == 0);
     puts("Reedwake timeline checks passed.");
     return 0;
 }

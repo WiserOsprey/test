@@ -589,10 +589,17 @@ static void ReedwakeReposition(u8 battler, u8 position)
         sPositions.position[battler ^ 1] = RW_FRONT;
 }
 
+static bool8 ReedwakeFoeNeedsFront(void)
+{
+    return sPositions.position[1] != RW_FRONT || sPositions.position[0] == RW_BEHIND;
+}
+
 static u8 ReedwakeOpponentAim(u16 move)
 {
     u8 skill = ReedwakeTrainerPositionSkill();
     u8 preferred;
+    if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER))
+        return ReedwakeFoeNeedsFront() ? RW_FRONT : RW_KEEP;
     if (!skill || Random() % 100 >= skill * 25)
         return RW_KEEP;
     if (sPositions.position[0] == RW_BEHIND)
@@ -835,6 +842,7 @@ static bool8 ReedwakeAdvance(void)
 {
     bool8 ready0, ready1;
     u8 actor, reaction, position = RW_FRONT, skill;
+    bool8 wildFacing;
     u16 move;
     if (!sTimeline.active)
         return FALSE;
@@ -935,10 +943,13 @@ static bool8 ReedwakeAdvance(void)
         return TRUE;
     }
     skill = ReedwakeTrainerPositionSkill();
+    wildFacing = !(gBattleTypeFlags & BATTLE_TYPE_TRAINER) && ReedwakeFoeNeedsFront();
     if (actor == 0 && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
-        && ReedwakeCanReact(1, 0) && Random() % (5 - skill) == 0)
+        && ReedwakeCanReact(1, 0) && Random() % (wildFacing ? 2 : 5 - skill) == 0)
     {
-        if (skill && ReedwakeHasType(1, TYPE_FLYING) && (move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE))
+        if (wildFacing)
+            ReedwakeReact(actor, RW_DODGE, RW_FRONT);
+        else if (skill && ReedwakeHasType(1, TYPE_FLYING) && (move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE))
             ReedwakeReact(actor, RW_DODGE, RW_AIR);
         else if (skill && (sPositions.position[0] == RW_BEHIND
                          || sPositions.position[1] != ReedwakeOpponentPreference()))
