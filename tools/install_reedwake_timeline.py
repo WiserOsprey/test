@@ -17,6 +17,7 @@ s32 ReedwakeTimelineDamage(s32 damage);
 bool8 ReedwakeGuardRecoil(void);
 bool8 ReedwakeReleaseCharge(void);
 void ReedwakePositionHit(void);
+bool8 ReedwakeBeforeFaint(void);
 void ReedwakeSetFacing(u8 battler, bool8 reverse);
 void ReedwakeReactionCursor(u8 cursor);
 """
@@ -116,6 +117,10 @@ edit("src/battle_util.c", [
 ])
 edit("src/battle_script_commands.c", [
     (header, with_header),
+    ("            gHitMarker |= HITMARKER_FAINTED(gActiveBattler);\n            BattleScriptPush(gBattlescriptCurrInstr + 7);",
+     "            if (!ReedwakeBeforeFaint())\n                return;\n"
+     "            gHitMarker |= HITMARKER_FAINTED(gActiveBattler);\n            BattleScriptPush(gBattlescriptCurrInstr + 7);"),
+
     ("static void Cmd_moveend(void)\n{\n", """static EWRAM_DATA s32 sReedwakeRecoilDamage = 0;
 static EWRAM_DATA s32 sReedwakeRecoilHpDealt = 0;
 static EWRAM_DATA bool8 sReedwakeRecoilReturning = FALSE;

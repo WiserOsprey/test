@@ -12,7 +12,7 @@ struct ReedwakeTimeline
     u8 closingAction, staggered;
     u8 menuFrame, menuCursor, menuPage;
     bool8 menuVisible;
-    u8 positionBonus, moveDestination;
+    u8 positionBonus, moveDestination, faintMessageDelay;
     bool8 positionDamage, positionMessage;
     u8 requested, active, started, prompt, incoming, percent, guardRecoil, dug[2], fly[2];
 };
@@ -696,10 +696,8 @@ bool8 ReedwakeReleaseCharge(void)
     return sTimeline.active && sTimeline.started && (sTimeline.dug[gBattlerAttacker] || sTimeline.fly[gBattlerAttacker]);
 }
 
-void ReedwakePositionHit(void)
+static bool8 ReedwakePrintPositionBoost(void)
 {
-    if (!sTimeline.active || !sTimeline.started)
-        return;
     if (sTimeline.positionDamage && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
     {
@@ -709,7 +707,38 @@ void ReedwakePositionHit(void)
         BattlePutTextOnWindow(sReedwakeMessage, B_WIN_MSG);
         sTimeline.positionMessage = TRUE;
         sTimeline.positionDamage = FALSE;
+        return TRUE;
     }
+    return FALSE;
+}
+
+/* Pause the stock faint command until the boost line has been read. */
+bool8 ReedwakeBeforeFaint(void)
+{
+    if (!sTimeline.active)
+        return TRUE;
+    if (gBattleControllerExecFlags || IsTextPrinterActive(B_WIN_MSG))
+        return FALSE;
+    if (sTimeline.started && ReedwakePrintPositionBoost())
+    {
+        sTimeline.faintMessageDelay = 24;
+        return FALSE;
+    }
+    if (sTimeline.faintMessageDelay)
+    {
+        sTimeline.faintMessageDelay--;
+        return FALSE;
+    }
+    sTimeline.positionMessage = FALSE;
+    ReedwakeSetTextboxTint(FALSE);
+    return TRUE;
+}
+
+void ReedwakePositionHit(void)
+{
+    if (!sTimeline.active || !sTimeline.started)
+        return;
+    ReedwakePrintPositionBoost();
     if (sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
         sPositions.position[gBattlerTarget] = RW_AIR;

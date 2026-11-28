@@ -470,6 +470,27 @@ int main(void)
         assert(sPositions.position[0] == RW_FRONT && sPositions.position[1] == RW_FRONT);
         gBattleTypeFlags = 0;
     }
+    Setup(MOVE_BITE, MOVE_POUND);
+    gBattleMoves[MOVE_BITE].type = TYPE_DARK;
+    assert(ReedwakeSetQueue(0, slots, aim, 1));
+    ReedwakeStart();
+    sPositions.position[0] = RW_BEHIND;
+    ReedwakeAction(0, 100);
+    assert(ReedwakeTimelineDamage(100) == 125);
+    gBattlerAttacker = 0;
+    gBattlerTarget = 1;
+    gCurrentMove = MOVE_BITE;
+    gMoveResultFlags = 0;
+    gBattleMons[1].hp = 0;
+    assert(!ReedwakeBeforeFaint());
+    assert(strstr((const char *)lastMessage, "struck from behind"));
+    assert(gPlttBufferUnfaded[15] == sReedwakeGrey);
+    for (i = 0; i < 24; i++)
+        assert(!ReedwakeBeforeFaint());
+    assert(ReedwakeBeforeFaint() && !sReedwakeTinted);
+    lastMessage[0] = 0;
+    ReedwakePositionHit();
+    assert(!lastMessage[0]);
     puts("Reedwake timeline checks passed.");
     return 0;
 }
