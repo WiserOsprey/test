@@ -63,6 +63,7 @@ static void AddTextPrinterParameterized4(u8 window, u8 font, u8 x, u8 y, u8 lett
 static void PutWindowTilemap(u8 window) {}
 static void CopyWindowToVram(u8 window, u8 mode) {}
 static void PlaySE(u16 sound) {}
+static void ReedwakeReactionCursor(u8 cursor) { assert(cursor < 4); }
 #define B_COMM_TO_CONTROLLER 0
 static u16 emittedMove;
 static u8 emittedTurn, facing[2];

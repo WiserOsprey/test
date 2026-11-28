@@ -18,6 +18,7 @@ bool8 ReedwakeGuardRecoil(void);
 bool8 ReedwakeReleaseCharge(void);
 void ReedwakePositionHit(void);
 void ReedwakeSetFacing(u8 battler, bool8 reverse);
+void ReedwakeReactionCursor(u8 cursor);
 """
 
 
@@ -188,3 +189,15 @@ void ReedwakeSetFacing(u8 battler, bool8 reverse)
 }
 """
 gfx.write_text(text, encoding="utf-8")
+
+controller = ROOT / "src/battle_controller_player.c"
+with controller.open("a", encoding="utf-8") as file:
+    file.write("""
+void ReedwakeReactionCursor(u8 cursor)
+{
+    u8 i;
+    for (i = 0; i < 4; i++)
+        MoveSelectionDestroyCursorAt(i);
+    MoveSelectionCreateCursorAt(cursor, 0);
+}
+""")

@@ -51,7 +51,6 @@ void ReedwakeSetTextboxTint(bool8 tinted)
     sReedwakeTinted = tinted;
 }
 
-static const u8 sReactionCursor[] = _("> ");
 static const u8 sReactionClash[] = _("CLASH");
 static const u8 sReactionGuard[] = _("GUARD");
 static const u8 sReactionDodge[] = _("DODGE");
@@ -71,17 +70,9 @@ static const u8 sReactionSlide[] = {22, 16, 11, 7, 4, 2, 0};
 static void ReedwakeDrawReactionMenu(void)
 {
     u8 i;
-    u8 label[24];
     for (i = 0; i < 4; i++)
-    {
-        const u8 *option = sReactionOptions[sTimeline.menuPage][i];
-        if (i == sTimeline.menuCursor)
-        {
-            StringCopy(StringCopy(label, sReactionCursor), option);
-            option = label;
-        }
-        BattlePutTextOnWindow(option, B_WIN_MOVE_NAME_1 + i);
-    }
+        BattlePutTextOnWindow(sReactionOptions[sTimeline.menuPage][i], B_WIN_MOVE_NAME_1 + i);
+    ReedwakeReactionCursor(sTimeline.menuCursor);
     BattlePutTextOnWindow(sTimeline.menuPage ? sReactionPosition : sReedwakeMessage, B_WIN_SWITCH_PROMPT);
 }
 
