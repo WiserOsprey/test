@@ -18,6 +18,9 @@ bool8 ReedwakeGuardRecoil(void);
 bool8 ReedwakeReleaseCharge(void);
 void ReedwakePositionHit(void);
 bool8 ReedwakeBeforeFaint(void);
+bool8 ReedwakeCanAim(u16 move, u8 position);
+bool8 ReedwakePositionMisses(u16 move);
+void ReedwakeBeginAttack(void);
 void ReedwakeSetFacing(u8 battler, bool8 reverse);
 void ReedwakeReactionCursor(u8 cursor);
 """
@@ -53,7 +56,8 @@ edit("src/battle_main.c", [
     (focus, timeline + "\n" + focus),
     ("    gBattleMainFunc = RunTurnActionsFunctions;\n    gBattleCommunication[3] = 0;",
      "    ReedwakeStart();\n    gBattleMainFunc = RunTurnActionsFunctions;\n    gBattleCommunication[3] = 0;"),
-    (run, run + """    if (ReedwakeAnimateReaction() || ReedwakeUpdatePositions())
+    (run, run + """    if ((sTimeline.positionMessage && IsTextPrinterActive(B_WIN_MSG))
+        || ReedwakeAnimateReaction() || ReedwakeUpdatePositions())
         return;
     if (sTimeline.active && sTimeline.started && gCurrentActionFuncId == B_ACTION_USE_MOVE
         && IsTextPrinterActive(B_WIN_MSG))
@@ -100,13 +104,15 @@ edit("src/battle_controller_player.c", [
     ("        u8 moveTarget;\n\n        PlaySE(SE_SELECT);",
      "        u8 moveTarget;\n\n        ReedwakeSetTextboxTint(FALSE);\n        PlaySE(SE_SELECT);"),
     ("static void PlayerHandleChooseMove(void)\n{\n",
-     "static void PlayerHandleChooseMove(void)\n{\n    ReedwakeCancelQueue();\n    sReedwakeCount = 0;\n    sReedwakeAim = 0;\n"),
+     "static void PlayerHandleChooseMove(void)\n{\n    ReedwakeCancelQueue();\n    sReedwakeCount = 0;\n    sReedwakeAim = 0;\n    sReedwakeTarget = 0;\n"),
     ("    txtPtr = StringCopy(gDisplayedStringBattle, gText_MoveInterfaceType);",
      "    if (sReedwakeCount || sReedwakeAim)\n    {\n        ReedwakeShowQueue();\n        return;\n    }\n"
      "    txtPtr = StringCopy(gDisplayedStringBattle, gText_MoveInterfaceType);"),
 ])
 edit("src/battle_util.c", [
     (header, with_header),
+    ("    // choose move\n", "    ReedwakeBeginAttack();\n\n    // choose move\n"),
+
     ("        gBattlescriptCurrInstr = gBattleScriptsForMoveEffects[gBattleMoves[gCurrentMove].effect];\n    }\n\n    if (gBattleTypeFlags & BATTLE_TYPE_ARENA)",
      "        if ((gCurrentMove == MOVE_DIG || gCurrentMove == MOVE_FLY) && ReedwakeReleaseCharge())\n"
      "        {\n            gBattleScripting.animTurn = 1;\n"
@@ -117,6 +123,18 @@ edit("src/battle_util.c", [
 ])
 edit("src/battle_script_commands.c", [
     (header, with_header),
+    ("    u16 move = T2_READ_16(gBattlescriptCurrInstr + 5);\n\n    if (move == NO_ACC_CALC",
+     """    u16 move = T2_READ_16(gBattlescriptCurrInstr + 5);
+
+    if (ReedwakePositionMisses(gCurrentMove))
+    {
+        gMoveResultFlags |= MOVE_RESULT_MISSED;
+        gBattleCommunication[MISS_TYPE] = B_MSG_MISSED;
+        gBattlescriptCurrInstr = T1_READ_PTR(gBattlescriptCurrInstr + 1);
+        return;
+    }
+    if (move == NO_ACC_CALC"""),
+
     ("            gHitMarker |= HITMARKER_FAINTED(gActiveBattler);\n            BattleScriptPush(gBattlescriptCurrInstr + 7);",
      "            if (!ReedwakeBeforeFaint())\n                return;\n"
      "            gHitMarker |= HITMARKER_FAINTED(gActiveBattler);\n            BattleScriptPush(gBattlescriptCurrInstr + 7);"),

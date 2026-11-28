@@ -536,6 +536,28 @@ int main(void)
             assert(!ReedwakeUpdatePositions() && emittedMove == MOVE_NONE);
         }
     }
+    Setup(MOVE_BITE, MOVE_POUND);
+    ReedwakeSyncPositionOwners();
+    gBattlerAttacker = 0;
+    gBattlerTarget = 1;
+    gCurrentMove = MOVE_BITE;
+    gBattleMoves[MOVE_BITE].type = TYPE_DARK;
+    sPositions.position[0] = RW_BEHIND;
+    assert(!ReedwakePositionMisses(MOVE_BITE));
+    assert(ReedwakeTimelineDamage(100) == 125);
+    sPositions.position[1] = RW_BEHIND;
+    assert(ReedwakePositionMisses(MOVE_BITE));
+    sTimeline.active = TRUE;
+    sTimeline.attackAim = RW_BEHIND;
+    assert(!ReedwakePositionMisses(MOVE_BITE));
+    sPositions.position[1] = RW_AIR;
+    sTimeline.attackAim = RW_AIR;
+    assert(ReedwakePositionMisses(MOVE_BITE));
+    gBattleMoves[MOVE_THUNDER].power = 120;
+    assert(!ReedwakePositionMisses(MOVE_THUNDER));
+    sPositions.position[1] = RW_UNDER;
+    sTimeline.attackAim = RW_UNDER;
+    assert(!ReedwakePositionMisses(MOVE_EARTHQUAKE));
     puts("Reedwake timeline checks passed.");
     return 0;
 }

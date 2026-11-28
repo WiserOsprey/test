@@ -5,14 +5,14 @@ enum { RW_FAST_LIMIT = 25, RW_SPEED_UNAVAILABLE = 0xFF };
 
 struct ReedwakeTimeline
 {
-    u8 queue[2][9], aim[9], count[2], next[2], boost[2], party[2];
+    u8 queue[2][9], aim[9], targetAim[9], count[2], next[2], boost[2], party[2];
     u16 clock[2], now;
     s16 reactionX, reactionY;
     u8 animationFrame, animationSprite, animationKind, animationBattler, animationPosition;
     u8 closingAction, staggered;
     u8 menuFrame, menuCursor, menuPage;
     bool8 menuVisible;
-    u8 positionBonus, moveDestination, faintMessageDelay;
+    u8 positionBonus, moveDestination, attackAim, foeAim, faintMessageDelay;
     bool8 positionDamage, positionMessage;
     u8 requested, active, started, prompt, incoming, percent, guardRecoil, dug[2], fly[2];
 };
@@ -40,7 +40,6 @@ static const u8 sTimelineWeak[] = _(" hits harder!");
 static const u8 sTimelineStopped[] = _(" was blocked!");
 static const u8 sTimelineDig[] = _("Burrowed underground!");
 static const u8 sTimelineFly[] = _("Rose into the air!");
-static const u8 sTimelineBlock[] = _("The attack was blocked!");
 static const u8 sTimelineStrong[] = _(" was overpowered!");
 static const u8 sTimelineStagger[] = _("queue was staggered!");
 
@@ -430,7 +429,8 @@ bool8 ReedwakeSetQueue(u8 battler, const u8 *slots, const u8 *positions, u8 coun
     for (i = 0; i < count; i++)
     {
         sTimeline.queue[0][i] = slots[i];
-        sTimeline.aim[i] = positions[i];
+        sTimeline.aim[i] = positions[i] & 7;
+        sTimeline.targetAim[i] = positions[i] >> 3;
     }
     return TRUE;
 }
@@ -526,6 +526,7 @@ static void ReedwakeStart(void)
     {
         sTimeline.queue[0][count] = sTimeline.queue[0][count - 1];
         sTimeline.aim[count] = RW_FRONT;
+        sTimeline.targetAim[count] = sTimeline.targetAim[count - 1];
         sTimeline.count[0]++;
     }
     ReedwakePlanOpponent(sTimeline.count[0]);
@@ -648,6 +649,44 @@ static const u8 sPositionGround[] = _(" struck from underground!\nPosition boost
 static const u8 sPositionAir[] = _(" struck from the air!\nPosition boosted the hit!");
 static const u8 *const sPositionMessages[] = {NULL, sPositionGround, sPositionAir, sPositionBehind};
 
+bool8 ReedwakeCanAim(u16 move, u8 position)
+{
+    if (position == RW_FRONT)
+        return TRUE;
+    if (!ReedwakeCanQueue(move) || !gBattleMoves[move].power)
+        return FALSE;
+    switch (position)
+    {
+    case RW_BEHIND:
+        return gBattleMoves[move].type == TYPE_DARK || gBattleMoves[move].type == TYPE_GHOST
+            || ReedwakeDelay(move) <= RW_FAST_LIMIT;
+    case RW_AIR:
+        return gBattleMoves[move].type == TYPE_FLYING || move == MOVE_THUNDER
+            || move == MOVE_GUST || move == MOVE_TWISTER || move == MOVE_SKY_UPPERCUT;
+    case RW_UNDER:
+        return move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE || move == MOVE_FISSURE;
+    }
+    return FALSE;
+}
+
+bool8 ReedwakePositionMisses(u16 move)
+{
+    u8 position, aim;
+    if (!sPositions.tracked || gBattlerAttacker >= 2 || gBattlerTarget >= 2
+        || gBattlerAttacker == gBattlerTarget || !ReedwakeCanQueue(move)
+        || !ReedwakeIsAttack(gBattlerAttacker, move))
+        return FALSE;
+    position = sPositions.position[gBattlerTarget];
+    aim = sTimeline.active ? sTimeline.attackAim : RW_FRONT;
+    return position != aim || !ReedwakeCanAim(move, position);
+}
+
+void ReedwakeBeginAttack(void)
+{
+    sTimeline.positionDamage = FALSE;
+    sTimeline.positionMessage = FALSE;
+}
+
 static void ReedwakeAction(u8 battler, u8 multiplier)
 {
     u8 index = sTimeline.next[battler]++;
@@ -664,6 +703,9 @@ static void ReedwakeAction(u8 battler, u8 multiplier)
         BattlePutTextOnWindow(move == MOVE_DIG ? sTimelineDig : sTimelineFly, B_WIN_MSG);
         return;
     }
+    sTimeline.attackAim = battler == 0 ? sTimeline.targetAim[index] : RW_FRONT;
+    if (battler == 1)
+        sTimeline.attackAim = sTimeline.foeAim;
     sTimeline.moveDestination = RW_KEEP;
     if (attacks && !sTimeline.dug[battler] && !sTimeline.fly[battler])
         sTimeline.moveDestination = battler == 0 ? sTimeline.aim[index] : ReedwakeOpponentAim(move);
@@ -693,7 +735,19 @@ static void ReedwakeAction(u8 battler, u8 multiplier)
 s32 ReedwakeTimelineDamage(s32 damage)
 {
     if (!sTimeline.active)
+    {
+        if (sPositions.tracked && gBattlerAttacker < 2 && damage > 0
+            && ReedwakeIsAttack(gBattlerAttacker, gCurrentMove))
+        {
+            sTimeline.positionBonus = ReedwakePositionBonus(sPositions.position[gBattlerAttacker], gCurrentMove);
+            if (sTimeline.positionBonus != RW_FRONT)
+            {
+                sTimeline.positionDamage = TRUE;
+                return damage * 5 / 4;
+            }
+        }
         return damage;
+    }
     if (damage > 0 && sTimeline.positionBonus != RW_FRONT)
         sTimeline.positionDamage = TRUE;
     return max(1, damage * sTimeline.percent / 100);
@@ -733,11 +787,11 @@ static bool8 ReedwakePrintPositionBoost(void)
 /* Pause the stock faint command until the boost line has been read. */
 bool8 ReedwakeBeforeFaint(void)
 {
-    if (!sTimeline.active)
+    if (!sTimeline.active && !sTimeline.positionDamage && !sTimeline.faintMessageDelay)
         return TRUE;
     if (gBattleControllerExecFlags || IsTextPrinterActive(B_WIN_MSG))
         return FALSE;
-    if (sTimeline.started && ReedwakePrintPositionBoost())
+    if (ReedwakePrintPositionBoost())
     {
         sTimeline.faintMessageDelay = 24;
         return FALSE;
@@ -754,9 +808,9 @@ bool8 ReedwakeBeforeFaint(void)
 
 void ReedwakePositionHit(void)
 {
+    ReedwakePrintPositionBoost();
     if (!sTimeline.active || !sTimeline.started)
         return;
-    ReedwakePrintPositionBoost();
     if (gBattleMons[gBattlerTarget].hp && sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
         sPositions.position[gBattlerTarget] = RW_AIR;
@@ -942,20 +996,9 @@ static bool8 ReedwakeAdvance(void)
     }
     sTimeline.now = ReedwakeDue(actor);
     move = ReedwakeMove(actor);
-    if ((move == MOVE_EARTHQUAKE || move == MOVE_MAGNITUDE) && sPositions.position[actor ^ 1] == RW_AIR)
-    {
-        ReedwakeDrop(actor);
-        BattlePutTextOnWindow(sTimelineBlock, B_WIN_MSG);
-        return TRUE;
-    }
-    if (sPositions.position[actor ^ 1] == RW_UNDER && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
-        && move != MOVE_EARTHQUAKE && move != MOVE_MAGNITUDE)
-    {
-        ReedwakeDrop(actor);
-        BattlePutTextOnWindow(sTimelineBlock, B_WIN_MSG);
-        return TRUE;
-    }
     skill = ReedwakeTrainerPositionSkill();
+    sTimeline.foeAim = skill && ReedwakeCanAim(move, sPositions.position[0])
+                      ? sPositions.position[0] : RW_FRONT;
     wildFacing = !(gBattleTypeFlags & BATTLE_TYPE_TRAINER) && ReedwakeFoeNeedsFront();
     if (actor == 0 && ReedwakeIsAttack(actor, move) && !ReedwakeCharge(move)
         && ReedwakeCanReact(1, 0) && Random() % (wildFacing ? 2 : 5 - skill) == 0)
