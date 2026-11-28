@@ -47,8 +47,8 @@ run = "static void RunTurnActionsFunctions(void)\n{\n"
 timeline = (TOOLS / "reedwake_timeline.inc").read_text(encoding="utf-8")
 edit("src/battle_main.c", [
     (header, with_header + '#include "battle_gfx_sfx_util.h"\n#include "constants/battle_ai.h"\n#include "constants/opponents.h"\n'),
-    ("static void CB2_InitBattleInternal(void);", "static void ReedwakeReset(void);\nstatic void CB2_InitBattleInternal(void);"),
-    (start, start + "\n    ReedwakeReset();\n"),
+    ("static void CB2_InitBattleInternal(void);", "static void ReedwakeBeginBattle(void);\nstatic void CB2_InitBattleInternal(void);"),
+    (start, start + "\n    ReedwakeBeginBattle();\n"),
     (focus, timeline + "\n" + focus),
     ("    gBattleMainFunc = RunTurnActionsFunctions;\n    gBattleCommunication[3] = 0;",
      "    ReedwakeStart();\n    gBattleMainFunc = RunTurnActionsFunctions;\n    gBattleCommunication[3] = 0;"),

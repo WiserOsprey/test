@@ -303,8 +303,20 @@ static void ReedwakeReset(void)
     ReedwakeClearRound();
 }
 
+static void ReedwakeBeginBattle(void)
+{
+    /* The previous battle's sprites may already have been deallocated. */
+    memset(&sPositions, 0, sizeof(sPositions));
+    ReedwakeClearRound();
+}
+
 static void ReedwakeEndRound(void)
 {
+    if (gBattleOutcome)
+    {
+        ReedwakeReset();
+        return;
+    }
     if (!(gBattleTypeFlags & BATTLE_TYPE_TRAINER))
         sPositions.position[1] = RW_FRONT;
     ReedwakeClearRound();
