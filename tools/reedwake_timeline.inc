@@ -20,8 +20,8 @@ static EWRAM_DATA struct ReedwakeTimeline sTimeline = {0};
 struct ReedwakePositions
 {
     u8 position[2], party[2], shownPosition[2], rearMask, positionAnimBattler;
-    bool8 tracked, positionAnimRunning, changedPose[2];
-    s16 poseY[2];
+    bool8 tracked, positionAnimRunning, changedPose[2], poseInvisible[2];
+    s16 poseX[2], poseY[2];
 };
 static EWRAM_DATA struct ReedwakePositions sPositions = {0};
 static EWRAM_DATA u8 sReedwakeMessage[128] = {0};
@@ -189,7 +189,12 @@ static void ReedwakeRestorePose(u8 battler)
 {
     struct Sprite *sprite = ReedwakePositionSprite(battler);
     if (sprite != NULL && sPositions.changedPose[battler])
+    {
+        sprite->x2 = sPositions.poseX[battler];
         sprite->y2 = sPositions.poseY[battler];
+        sprite->invisible = sPositions.poseInvisible[battler];
+        CopyAllBattleSpritesInvisibilities();
+    }
     sPositions.changedPose[battler] = FALSE;
 }
 
@@ -244,14 +249,15 @@ static bool8 ReedwakeUpdatePositions(void)
         sprite = ReedwakePositionSprite(battler);
         if (sprite != NULL)
         {
-            sprite->invisible = FALSE;
-            sprite->x2 = 0;
-            sprite->y2 = sPositions.poseY[battler]
-                + (sPositions.shownPosition[battler] == RW_AIR ? -22 : 18);
+            sprite->invisible = TRUE;
+            sprite->x2 = sPositions.poseX[battler];
+            sprite->y2 = sPositions.poseY[battler];
             CopyAllBattleSpritesInvisibilities();
         }
         sPositions.positionAnimRunning = FALSE;
     }
+    if (gBattleOutcome || !gBattleMons[0].hp || !gBattleMons[1].hp)
+        return FALSE;
     if (!sTimeline.active)
         ReedwakeSyncPositionOwners();
     for (battler = 0; battler < 2; battler++)
@@ -268,15 +274,20 @@ static bool8 ReedwakeUpdatePositions(void)
         position = sPositions.position[battler];
         if (position == sPositions.shownPosition[battler])
         {
-            if (sPositions.changedPose[battler])
-                sprite->y2 = sPositions.poseY[battler] + (position == RW_AIR ? -22 : 18);
+            if (sPositions.changedPose[battler] && !sprite->invisible)
+            {
+                sprite->invisible = TRUE;
+                CopyAllBattleSpritesInvisibilities();
+            }
             continue;
         }
         ReedwakeRestorePose(battler);
         sPositions.shownPosition[battler] = position;
         if (position != RW_AIR && position != RW_UNDER)
             continue;
+        sPositions.poseX[battler] = sprite->x2;
         sPositions.poseY[battler] = sprite->y2;
+        sPositions.poseInvisible[battler] = sprite->invisible;
         sPositions.changedPose[battler] = TRUE;
         move = position == RW_UNDER ? MOVE_DIG : MOVE_FLY;
         sPositions.positionAnimBattler = battler;
@@ -746,10 +757,12 @@ void ReedwakePositionHit(void)
     if (!sTimeline.active || !sTimeline.started)
         return;
     ReedwakePrintPositionBoost();
-    if (sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
+    if (gBattleMons[gBattlerTarget].hp && sTimeline.dug[gBattlerAttacker] && !(gMoveResultFlags & MOVE_RESULT_NO_EFFECT)
         && gBattlerTarget != gBattlerAttacker && gBattleMoves[gCurrentMove].power)
         sPositions.position[gBattlerTarget] = RW_AIR;
-    if (ReedwakeIsAttack(gBattlerAttacker, gCurrentMove) && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
+    if (!gBattleOutcome && gBattleMons[gBattlerAttacker].hp && gBattleMons[gBattlerTarget].hp
+        && gBattlerPartyIndexes[gBattlerTarget] == sTimeline.party[gBattlerTarget]
+        && ReedwakeIsAttack(gBattlerAttacker, gCurrentMove) && !(gHitMarker & HITMARKER_UNABLE_TO_USE_MOVE))
         ReedwakeApplyPosition(gBattlerAttacker, gCurrentMove, sTimeline.moveDestination);
     sTimeline.moveDestination = RW_KEEP;
     sTimeline.dug[gBattlerAttacker] = sTimeline.fly[gBattlerAttacker] = FALSE;

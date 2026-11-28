@@ -398,13 +398,13 @@ int main(void)
     sPositions.position[1] = RW_BEHIND;
     assert(ReedwakeUpdatePositions() && facing[0] && emittedMove == MOVE_FLY && emittedTurn == 0);
     gBattleControllerExecFlags = 0;
-    assert(!ReedwakeUpdatePositions() && !facing[1] && gSprites[0].y2 == -22);
+    assert(!ReedwakeUpdatePositions() && !facing[1] && gSprites[0].invisible && gSprites[0].y2 == 0);
     sPositions.position[0] = RW_UNDER;
     assert(ReedwakeUpdatePositions() && emittedMove == MOVE_DIG && emittedTurn == 0);
     gBattleControllerExecFlags = 0;
-    assert(!ReedwakeUpdatePositions() && gSprites[0].y2 == 18);
+    assert(!ReedwakeUpdatePositions() && gSprites[0].invisible && gSprites[0].y2 == 0);
     ReedwakeReset();
-    assert(!facing[0] && gSprites[0].y2 == 0);
+    assert(!facing[0] && !gSprites[0].invisible && gSprites[0].y2 == 0);
     Setup(MOVE_TACKLE, MOVE_POUND);
     assert(ReedwakeSetQueue(0, slots, aim, 2));
     ReedwakeStart();
@@ -516,6 +516,26 @@ int main(void)
     assert(ReedwakeAdvance());
     assert(sPositions.position[0] == RW_FRONT && sPositions.position[1] == RW_FRONT);
     assert(sTimeline.next[1] == 0);
+    {
+        const u8 destinations[] = {RW_AIR, RW_UNDER};
+        const u8 types[] = {TYPE_FLYING, TYPE_GROUND};
+        for (i = 0; i < 2; i++)
+        {
+            Setup(MOVE_TACKLE, MOVE_POUND);
+            gBattleMoves[MOVE_TACKLE].type = types[i];
+            assert(ReedwakeSetQueue(0, slots, &destinations[i], 1));
+            ReedwakeStart();
+            ReedwakeAction(0, 100);
+            gBattlerAttacker = 0;
+            gBattlerTarget = 1;
+            gCurrentMove = MOVE_TACKLE;
+            gBattleMons[1].hp = 0;
+            emittedMove = MOVE_NONE;
+            ReedwakePositionHit();
+            assert(sPositions.position[0] == RW_FRONT);
+            assert(!ReedwakeUpdatePositions() && emittedMove == MOVE_NONE);
+        }
+    }
     puts("Reedwake timeline checks passed.");
     return 0;
 }
