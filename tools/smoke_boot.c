@@ -111,7 +111,7 @@ int main(int argc, char **argv)
     uint32_t menu = (uint32_t)strtoul(argv[5], NULL, 16);
     if (!ReachTitle(core, callbackPtr, intro, title))
     {
-        fprintf(stderr, "The game didn't reach Reedwake's title screen (callback %08x, expected %08x)\n",
+        fprintf(stderr, "The game didn't reach Emerald's title screen (callback %08x, expected %08x)\n",
                 core->busRead32(core, callbackPtr), title);
         goto cleanup;
     }
@@ -124,16 +124,21 @@ int main(int argc, char **argv)
         goto cleanup;
     }
 
-    core->setKeys(core, START_KEY);
-    core->runFrame(core);
-    core->runFrame(core);
-    core->setKeys(core, 0);
-    if (!WaitForCallback(core, callbackPtr, menu, MENU_WAIT_FRAMES))
+    // Emerald's title uses two skippable animation phases before opening the menu.
+    bool menuOpened = false;
+    for (unsigned i = 0; i < 8 && !menuOpened; i++)
+    {
+        core->setKeys(core, START_KEY);
+        core->runFrame(core);
+        core->setKeys(core, 0);
+        menuOpened = WaitForCallback(core, callbackPtr, menu, 30);
+    }
+    if (!menuOpened)
     {
         fputs("Start didn't open the main menu\n", stderr);
         goto cleanup;
     }
-    printf("mGBA rendered the Reedwake title (%u+ colors) and Start opened the main menu.\n", colors);
+    printf("mGBA rendered the Emerald title (%u+ colors) and Start opened the main menu.\n", colors);
     result = 0;
 
 cleanup:
