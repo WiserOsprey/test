@@ -117,7 +117,7 @@ edit("overworld", [
 ])
 
 edit("pokemon_summary_screen", [
-    ("static void PrintMonAbilityDescription(void);", "static void PrintMonAbilityDescription(void);\nstatic EWRAM_DATA bool8 sShowFieldAbility = FALSE;"),
+    ("static void PrintMonAbilityDescription(void);", "static void PrintMonAbilityDescription(void);\nstatic u8 AddWindowFromTemplateList(const struct WindowTemplate *template, u8 templateId);\nstatic EWRAM_DATA bool8 sShowFieldAbility = FALSE;"),
     ("    sMonSummaryScreen = AllocZeroed(sizeof(*sMonSummaryScreen));\n    sMonSummaryScreen->mode = mode;", "    sShowFieldAbility = FALSE;\n    sMonSummaryScreen = AllocZeroed(sizeof(*sMonSummaryScreen));\n    sMonSummaryScreen->mode = mode;"),
     ("static void Task_HandleInput(u8 taskId)\n{\n    if (MenuHelpers_ShouldWaitForLinkRecv() != TRUE && !gPaletteFade.active)\n    {\n        if (JOY_NEW(DPAD_UP))",
      """static void Task_HandleInput(u8 taskId)
