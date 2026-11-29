@@ -135,14 +135,14 @@ edit("pokemon_summary_screen", [
         else if (JOY_NEW(DPAD_UP))"""),
     ("    PrintTextOnWindow(AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ABILITY), gAbilityDescriptionPointers[ability], 0, 17, 0, 0);",
      """    u8 window = AddWindowFromTemplateList(sPageInfoTemplate, PSS_DATA_WINDOW_INFO_ABILITY);
-    static const u8 battleHint[] = _("SELECT: Field");
-    static const u8 fieldHint[] = _("FIELD");
+    static const u8 battleHint[] = _("Battle");
+    static const u8 fieldHint[] = _("Field");
     const u8 colors[3] = {0, 1, 2};
     FillWindowPixelRect(window, PIXEL_FILL(0), 0, 0, 144, 32);
     PrintTextOnWindow(window, gAbilityNames[ability], 0, 0, 0, 1);
     AddTextPrinterParameterized4(window, FONT_SMALL, 85, 1, 0, 0, colors, 0, sShowFieldAbility ? fieldHint : battleHint);
-    AddTextPrinterParameterized4(window, FONT_SMALL, 0, 12, 0, 0, colors, 0,
-        sShowFieldAbility ? FieldAbilityDescription(ability) : gAbilityDescriptionPointers[ability]);"""),
+    PrintTextOnWindow(window, sShowFieldAbility ? FieldAbilityDescription(ability) : gAbilityDescriptionPointers[ability],
+                      0, 17, 0, 0);"""),
 ])
 edit("menu", [
     ("static EWRAM_DATA u8 sStartMenuWindowId = 0;", "static EWRAM_DATA u8 sStartMenuWindowId = 0;\nstatic EWRAM_DATA u8 sFieldAbilityWindow = WINDOW_NONE;"),
