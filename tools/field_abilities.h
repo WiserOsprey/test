@@ -6,5 +6,5 @@ bool8 FieldAbilityExtraMovement(void);
 bool8 FieldAbilityHasEffect(u8 ability);
 void BattleSetup_StartFieldAbilityWildBattle(bool8 doubleBattle, bool8 longGrass);
 extern bool8 gFieldStrengthSlides;
-u8 FieldAbilityIndicator(void);
+u8 FieldAbilityIndicators(u8 *abilities);
 const u8 *FieldAbilityName(u8 ability);

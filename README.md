@@ -3,7 +3,7 @@
 A standalone BPS patch for clean US Pokémon Emerald revision 0. It implements the filled-in **Your field effect / notes** column of the ability workbook. Existing Emerald field effects remain available.
 
 - Pokémon summary **Info** tab: press **Select** to switch between battle and field descriptions.
-- Start menu: the panel beside the top of the menu names your lead's field ability or, when the lead has none, the first party-wide field ability. Conditions in the summary still apply.
+- Start menu: the panel beside the top of the menu lists your lead's field ability and all eligible party-wide field abilities. Each ability appears once, and an empty list displays None. Conditions in the summary still apply.
 - Weather effects roll once per eligible outdoor map entry. Natural Cure checks every 128 steps and can cure a random living party member with a status condition.
 - Swift Swim grants roughly 10% faster Surf travel. Truant gives eligible generated wild Pokémon a 1-in-256 chance of Pokérus. Oblivious favors species that are already genderless.
 - Shadow Tag can repeat the previous land species from the same encounter table. Plus and Minus favor species that can have the opposite ability.

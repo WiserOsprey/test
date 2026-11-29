@@ -149,15 +149,25 @@ edit("menu", [
     ("    sStartMenuWindowId = WINDOW_NONE;\n    sMapNamePopupWindowId", "    sStartMenuWindowId = WINDOW_NONE;\n    sFieldAbilityWindow = WINDOW_NONE;\n    sMapNamePopupWindowId"),
     ("    return sStartMenuWindowId;\n}\n\nu8 GetStartMenuWindowId", """    if (sFieldAbilityWindow == WINDOW_NONE)
     {
-        static const u8 label[] = _("FIELD ABILITY");
-        u8 ability = FieldAbilityIndicator();
-        sFieldAbilityWindow = AddWindowParameterized(0, 10, 1, 10, 3, 15, 0x1C8);
+        static const u8 label[] = _("FIELD ABILITIES");
+        u8 abilities[PARTY_SIZE];
+        u8 rows = FieldAbilityIndicators(abilities);
+        u8 i;
+
+        if (rows == 0)
+            abilities[rows++] = ABILITY_NONE;
+
+        // Keep the tallest list clear of the overworld frame graphics at 0x200 and 0x214.
+        sFieldAbilityWindow = AddWindowParameterized(0, 10, 1, 10, (18 + rows * 11) / 8, 15, 0x240);
         if (sFieldAbilityWindow != WINDOW_NONE)
         {
             DrawStdWindowFrame(sFieldAbilityWindow, FALSE);
             AddTextPrinterParameterized(sFieldAbilityWindow, FONT_SMALL, label, 3, 0, TEXT_SKIP_DRAW, NULL);
-            AddTextPrinterParameterized(sFieldAbilityWindow, FONT_SMALL, FieldAbilityName(ability),
-                                        3, 11, TEXT_SKIP_DRAW, NULL);
+            for (i = 0; i < rows; i++)
+            {
+                AddTextPrinterParameterized(sFieldAbilityWindow, FONT_SMALL, FieldAbilityName(abilities[i]),
+                                            3, (i + 1) * 11, TEXT_SKIP_DRAW, NULL);
+            }
             CopyWindowToVram(sFieldAbilityWindow, COPYWIN_FULL);
         }
     }
@@ -173,7 +183,7 @@ u8 GetStartMenuWindowId"""),
         RemoveWindow(sFieldAbilityWindow);
         sFieldAbilityWindow = WINDOW_NONE;
     }"""),
-], '#include "pokemon.h"\n')
+], '#include "pokemon.h"\n#include "constants/abilities.h"\n')
 edit("fldeff_strength", [
     ("    u8 taskId = CreateFieldMoveTask();",
      """    u8 taskId = CreateFieldMoveTask();

@@ -201,22 +201,37 @@ bool8 FieldAbilityExtraMovement(void)
 
 EWRAM_DATA bool8 gFieldStrengthSlides = FALSE;
 
-u8 FieldAbilityIndicator(void)
+u8 FieldAbilityIndicators(u8 *abilities)
 {
-    u8 i, ability = FieldAbilityLead();
-    if (FieldAbilityHasEffect(ability))
-        return ability;
+    u8 i, count = 0;
+    u8 leadAbility = FieldAbilityLead();
+
+    if (FieldAbilityHasEffect(leadAbility))
+        abilities[count++] = leadAbility;
+
     for (i = 1; i < PARTY_SIZE; i++)
     {
+        u8 ability, j;
         u16 species = GetMonData(&gPlayerParty[i], MON_DATA_SPECIES_OR_EGG);
+
         if (species == SPECIES_NONE || species == SPECIES_EGG)
             continue;
+
         ability = GetMonAbility(&gPlayerParty[i]);
-        if (ability == ABILITY_STURDY || ability == ABILITY_SERENE_GRACE
-            || ability == ABILITY_MAGMA_ARMOR || ability == ABILITY_FLAME_BODY || ability == ABILITY_PICKUP)
-            return ability;
+        if (ability != ABILITY_STURDY && ability != ABILITY_SERENE_GRACE
+         && ability != ABILITY_MAGMA_ARMOR && ability != ABILITY_FLAME_BODY && ability != ABILITY_PICKUP)
+            continue;
+
+        for (j = 0; j < count; j++)
+        {
+            if (abilities[j] == ability)
+                break;
+        }
+        if (j == count)
+            abilities[count++] = ability;
     }
-    return ABILITY_NONE;
+
+    return count;
 }
 static const u8 sNameDRIZZLE[] = _("Drizzle");
 static const u8 sNameSPEED_BOOST[] = _("Speed Boost");
