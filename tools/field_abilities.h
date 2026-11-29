@@ -1,0 +1,10 @@
+u8 FieldAbilityLead(void);
+const u8 *FieldAbilityDescription(u8 ability);
+void FieldAbilityWeatherOnEntry(void);
+void FieldAbilityWalkingTick(void);
+bool8 FieldAbilityExtraMovement(void);
+bool8 FieldAbilityHasEffect(u8 ability);
+void BattleSetup_StartFieldAbilityWildBattle(bool8 doubleBattle, bool8 longGrass);
+extern bool8 gFieldStrengthSlides;
+u8 FieldAbilityIndicator(void);
+const u8 *FieldAbilityName(u8 ability);

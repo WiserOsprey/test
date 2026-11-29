@@ -1,9 +1,9 @@
-name: Build Emerald Battle Queue BPS
+name: Build Emerald Field Abilities BPS
 
 on:
   push:
     branches:
-      - emerald-battle-queue
+      - emerald-field-abilities
   workflow_dispatch:
 
 permissions:
@@ -47,13 +47,8 @@ jobs:
           echo "f3ae088181bf583e55daf962a92bb46f4f1d07b7  pokeemerald.gba" | sha1sum --check -
           cp pokeemerald.gba "$RUNNER_TEMP/emerald-clean.gba"
 
-      - name: Install battle queue mechanics
-        run: |
-          python3 tools/install_reedwake_timeline.py "$GITHUB_WORKSPACE/source"
-          git -C source diff --name-only | sort > "$RUNNER_TEMP/actual-files"
-          printf '%s\n' src/battle_controller_player.c src/battle_gfx_sfx_util.c src/battle_main.c src/battle_script_commands.c src/battle_util.c src/pokemon_summary_screen.c | sort > "$RUNNER_TEMP/expected-files"
-          diff -u "$RUNNER_TEMP/expected-files" "$RUNNER_TEMP/actual-files"
-          test -f source/include/reedwake_timeline.h
+      - name: Install field abilities
+        run: python3 tools/install_field_abilities.py "$GITHUB_WORKSPACE/source"
 
       - name: Build the ROM
         working-directory: source
@@ -65,11 +60,6 @@ jobs:
           COMPARE: 0
         run: make -j2 all
 
-
-      - name: Check the battle timeline scheduler
-        run: |
-          cc -std=c99 -O2 -I source/include tools/test_reedwake_timeline.c -o "$RUNNER_TEMP/reedwake-timeline-test"
-          "$RUNNER_TEMP/reedwake-timeline-test"
 
       - name: Boot the ROM in mGBA
         run: |
@@ -88,13 +78,13 @@ jobs:
       - name: Create BPS patch
         run: |
           mkdir -p dist
-          python3 tools/create_bps.py "$RUNNER_TEMP/emerald-clean.gba" source/pokeemerald.gba dist/Emerald-Battle-Queue.bps
+          python3 tools/create_bps.py "$RUNNER_TEMP/emerald-clean.gba" source/pokeemerald.gba dist/Emerald-Field-Abilities.bps
           cp README.md dist/README.md
 
       - name: Upload BPS patch
         uses: actions/upload-artifact@v4
         with:
-          name: Emerald-Battle-Queue-BPS
+          name: Emerald-Field-Abilities-BPS
           path: dist/
           if-no-files-found: error
           retention-days: 30
